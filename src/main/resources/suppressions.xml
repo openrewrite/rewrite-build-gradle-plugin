@@ -419,6 +419,22 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+            False positive. Reference only. org.apache.wicket:wicket-migration is the OpenRewrite
+            recipe artifact that migrates user code between Apache Wicket versions; its jar holds
+            only META-INF/rewrite/wicket.yml and no classes, so none of the Wicket runtime ships with
+            it. Its version tracks Wicket releases (10.10.0), so the apache:wicket CPE numerically
+            over-matches it, flagging Wicket runtime CVEs (CVE-2026-71257 and others, all
+            wicket < 10.11.0) that this artifact cannot contain. Seen on wicket-migration shaded
+            into rewrite-third-party-0.45.0.jar, which hibernate-migration-recipes pulls in through
+            its rewrite-recipe-bom 3.37.0 platform. Suppress all apache:wicket CPE matches against
+            this artifact indefinitely, mirroring the camel-upgrade-recipes block above.
+            Added: 2026-11-30
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.wicket/wicket-migration@.*$</packageUrl>
+        <cpe>cpe:/a:apache:wicket</cpe>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
             False positive. Dependency-check mines vendor evidence from the Full-Change git SHA
             that this plugin writes into every jar manifest. Where that 40-char hex string happens
             to contain "ada" it yields a LOW-confidence cpe:/a:ada:ada match — e.g.
