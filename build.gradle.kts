@@ -331,6 +331,10 @@ dependencies {
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.4.20") {
             because("CVE-2026-53914")
         }
+        implementation("org.json:json") {
+            version { require("[20260719,)") }
+            because("GHSA-ghc9-756g-vrcv, fixed in org.json 20260719")
+        }
     }
 }
 
