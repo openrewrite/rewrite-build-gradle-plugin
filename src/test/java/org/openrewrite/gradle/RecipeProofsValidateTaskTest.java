@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -130,6 +131,33 @@ class RecipeProofsValidateTaskTest {
           .contains(RECIPE_TEST + " changed: its SHA-256 was ")
           .contains("The conclusion in src/main/resources/META-INF/rewrite/proofs/" + CONCLUSION + " must be regenerated.")
           .doesNotContain(".class changed");
+    }
+
+    @Test
+    void ignoresTheCrlfLineEndingsOfACheckout() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        // As a checkout with core.autocrlf=true writes the files that are text
+        for (Path file : List.of(projectDir.resolve(RECIPE_TEST), proofs.resolve(CONCLUSION), proofs.resolve("index.json"))) {
+            Files.writeString(file, Files.readString(file).replace("\n", "\r\n"));
+        }
+
+        BuildResult result = validate().build();
+
+        assertThat(outcome(result)).isEqualTo(SUCCESS);
+    }
+
+    @Test
+    void failsWhenATestWithCrlfLineEndingsChanges() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Path test = projectDir.resolve(RECIPE_TEST);
+        Files.writeString(test, Files.readString(test).replace("\n", "\r\n").replace("as committed", "as Committed"));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(RECIPE_TEST + " changed: its SHA-256 was ")
+          .contains("The conclusion in src/main/resources/META-INF/rewrite/proofs/" + CONCLUSION + " must be regenerated.");
     }
 
     @Test
@@ -275,7 +303,8 @@ class RecipeProofsValidateTaskTest {
             }
             for (JsonNode pinned : pin(conclusion).get("tests")) {
                 String path = pinned.get("path").asText();
-                byte[] standIn = ("// Stands in for " + path + "\n").getBytes(StandardCharsets.UTF_8);
+                byte[] standIn = ("// Stands in for " + path + "\n// as committed, with LF line endings\n")
+                  .getBytes(StandardCharsets.UTF_8);
                 write(projectDir.resolve(path), standIn);
                 ((ObjectNode) pinned).put("sha256", ProofPin.sha256(standIn));
             }

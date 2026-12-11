@@ -38,7 +38,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -59,7 +58,8 @@ import java.util.zip.ZipFile;
  * <p>
  * Each conclusion under {@code META-INF/rewrite/proofs/} pins the recipe it is about. Its
  * {@code recipe.implementation.pluginPin} lists the class files of the recipe and its visitors, each with the SHA-256
- * that {@link ProofPinWriter} gives it, and the recipe's test sources, each with the SHA-256 of the file. The pin also
+ * that {@link ProofPinWriter} gives it, and the recipe's test sources, each with the SHA-256 of the file with its CRLF
+ * line endings made LF (see {@link ProofPin#textSha256(byte[])}). The pin also
  * records how it was made: the ASM release, the parsing options of {@code ClassReader}, the flags of
  * {@code ClassWriter} and the attributes removed. This task reads the class files from the recipe JAR the build
  * makes, and the test sources from the project directory, and fails when any of them differs from its pin, or when the
@@ -67,7 +67,8 @@ import java.util.zip.ZipFile;
  * attributes that record source lines and names are removed before a class is pinned.
  * <p>
  * {@code index.json} beside the conclusions lists each with its recipe, its file and the file's SHA-256, and must
- * agree with them.
+ * agree with them. That SHA-256 is compared, as the pins of test sources are, with the CRLF line endings of a checkout
+ * made LF.
  * <p>
  * The task has no outputs, so it runs at every build of a module with conclusions: hashing a few files takes
  * milliseconds, and the test sources are named only in the conclusions it reads. Without a
@@ -291,16 +292,9 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         if (!Files.isRegularFile(file)) {
             return pinned.path() + " does not exist";
         }
-        byte[] source = Files.readAllBytes(file);
-        String sha256 = ProofPin.sha256(source);
-        if (sha256.equals(pinned.sha256())) {
-            return null;
-        }
-        String change = pinned.path() + " changed: its SHA-256 was " + pinned.sha256() + " and is now " + sha256;
-        if (new String(source, StandardCharsets.ISO_8859_1).contains("\r\n")) {
-            change += " (the file has CRLF line endings, which a checkout with core.autocrlf=true gives it)";
-        }
-        return change;
+        String sha256 = ProofPin.textSha256(Files.readAllBytes(file));
+        return sha256.equals(pinned.sha256()) ? null :
+                pinned.path() + " changed: its SHA-256 was " + pinned.sha256() + " and is now " + sha256;
     }
 
     private static String jsonError(JsonProcessingException e) {
@@ -361,7 +355,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
                 }
             }
 
-            return new Conclusion(file, ProofPin.sha256(bytes), name, Json.text(pin, pinPath, "asm"),
+            return new Conclusion(file, ProofPin.textSha256(bytes), name, Json.text(pin, pinPath, "asm"),
                     Json.integer(pin, pinPath, "parsingOptions"), Json.integer(pin, pinPath, "writerFlags"),
                     removed, classes, tests);
         }

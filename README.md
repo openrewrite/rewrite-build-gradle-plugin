@@ -236,15 +236,16 @@ A conclusion's `recipe.implementation.pluginPin` lists:
   `SourceFile` and `SourceDebugExtension` attributes. An edit to comments or formatting leaves this digest as it was,
   and any change to the compiled code changes it. `MethodParameters` and every other attribute are kept, and a class
   with an attribute ASM does not know is refused rather than pinned.
-- `tests`: each test source of the recipe, by its path in the module, with the SHA-256 of the file.
+- `tests`: each test source of the recipe, by its path in the module, with the SHA-256 of the file after each CR LF
+  in it is made a single LF, so that a checkout with `core.autocrlf=true` gives the same digest. A CR that no LF follows
+  is kept. The SHA-256 that `index.json` records of each conclusion is compared under the same rule.
 - How the pin was made, which has to be how this plugin makes it: `asm` (`org.ow2.asm:asm:9.9.1`), `parsingOptions`
   (`0`, read by `ClassReader` with no options), `writerFlags` (`0`, written by `new ClassWriter(0)`) and
   `removedAttributes` (the five above).
 
 The class files are read from the JAR the build publishes, the shadow JAR where there is one. The digest of a class
 depends on the ASM release as well as on the class, so the plugin carries ASM 9.9.1 and loads it apart from the ASM on
-the build's classpath. Test sources are hashed byte for byte, so a checkout that converts line endings
-(`core.autocrlf=true`) changes their digests. A module without `META-INF/rewrite/proofs/` skips the task.
+the build's classpath. A module without `META-INF/rewrite/proofs/` skips the task.
 
 ## Publishing
 

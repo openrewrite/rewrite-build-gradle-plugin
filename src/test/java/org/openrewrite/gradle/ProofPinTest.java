@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.UnaryOperator;
@@ -85,6 +86,17 @@ class ProofPinTest {
         // Not the ASM release on this test's classpath, which rewrite brings
         assertThat(classReader.getClassLoader()).isSameAs(isolated);
         assertThat(classReader).isNotSameAs(Class.forName("org.objectweb.asm.ClassReader"));
+    }
+
+    @Test
+    void hashesTextWithItsLineEndingsMadeLf() {
+        String lf = ProofPin.sha256("class ATest {\n}\n".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(ProofPin.textSha256("class ATest {\n}\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(lf);
+        assertThat(ProofPin.textSha256("class ATest {\r\n}\r\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(lf);
+        // A CR that no LF follows is kept, as Git keeps it
+        assertThat(ProofPin.textSha256("class ATest {\r}\n".getBytes(StandardCharsets.UTF_8))).isNotEqualTo(lf);
+        assertThat(ProofPin.textSha256("class BTest {\r\n}\r\n".getBytes(StandardCharsets.UTF_8))).isNotEqualTo(lf);
     }
 
     private static int differingBytes(byte[] a, byte[] b) {

@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -30,7 +31,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarInputStream;
 
 /**
- * How the build plugin pins a recipe's class files, as a recipe proof conclusion records it.
+ * How the build plugin pins a recipe's class files and test sources, as a recipe proof conclusion records it.
  * <p>
  * The pin of a class file is the SHA-256 of the bytes {@link ProofPinWriter} writes, and those bytes depend on the
  * ASM release as well as on the class: the order of the rebuilt constant pool, and the short or long form of an
@@ -65,6 +66,23 @@ final class ProofPin {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot load " + WRITER + " against " + ASM, e);
         }
+    }
+
+    /**
+     * The SHA-256 of a text file after each CR LF pair in it is made a single LF: the pin of a test source, and the
+     * digest {@code index.json} records of a conclusion. A checkout with {@code core.autocrlf=true}, the default of Git
+     * for Windows, gives a file CRLF line endings, and neither digest should depend on how the file was checked out.
+     * A CR that no LF follows is kept, as Git keeps it.
+     */
+    static String textSha256(byte[] source) {
+        byte[] normalized = new byte[source.length];
+        int length = 0;
+        for (int i = 0; i < source.length; i++) {
+            if (source[i] != '\r' || i + 1 == source.length || source[i + 1] != '\n') {
+                normalized[length++] = source[i];
+            }
+        }
+        return sha256(Arrays.copyOf(normalized, length));
     }
 
     static String sha256(byte[] bytes) {
