@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "kind": "recipe",
+ "recipe": {
+  "name": "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty",
+  "package": "org.openrewrite.recipe:rewrite-migrate-java",
+  "version": "3.84.0",
+  "implementation": {
+   "jar": {
+    "sha256": "9edc4010bc6070836e4f00067697b5b7f7ce9f8e629afc42992519e2fe6db3c7"
+   },
+   "pluginPin": {
+    "checkedBy": "the build plugin, at every build",
+    "asm": "org.ow2.asm:asm:9.9.1",
+    "parsingOptions": 0,
+    "writerFlags": 0,
+    "removedAttributes": [
+     "LineNumberTable",
+     "LocalVariableTable",
+     "LocalVariableTypeTable",
+     "SourceFile",
+     "SourceDebugExtension"
+    ],
+    "classes": [
+     {
+      "class": "org/openrewrite/java/migrate/guava/NoGuavaStringsIsNullOrEmpty$1.class",
+      "sha256": "57765917d977256e75af0c80330d9469a650609ecf6f1b25eb6ff2154e6fd64c",
+      "plainSha256": "f9d291de56cde841f2e8fe239fb743267f2d9fcf261cf103bca1961230169bb8"
+     },
+     {
+      "class": "org/openrewrite/java/migrate/guava/NoGuavaStringsIsNullOrEmpty.class",
+      "sha256": "a0e5122a2f0c909094cdb66dbd325a5ae2d74d18e57e357a2f7fcd081632355a",
+      "plainSha256": "f3f7ceb715a00c0dfd281bc5d67749e2f45abecdfd68d6ec6ea5f8a5f295933e"
+     }
+    ],
+    "tests": [
+     {
+      "path": "src/test/java/org/openrewrite/java/migrate/guava/NoGuavaStringsIsNullOrEmptyTest.java",
+      "sha256": "7a065c6a03f4240236ef799c03bb456abdc6167b8c439127528b67636c569416"
+     }
+    ]
+   }
+  }
+ }
+}

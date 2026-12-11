@@ -64,6 +64,7 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
 
         project.getPlugins().apply(RewriteJavaPlugin.class);
         project.getPlugins().apply(RewriteRecipeMarketplacePlugin.class);
+        project.getPlugins().apply(RewriteRecipeProofsPlugin.class);
 
         RecipeDependenciesExtension recipeDependencies = project.getExtensions().create("recipeDependencies", RecipeDependenciesExtension.class);
 

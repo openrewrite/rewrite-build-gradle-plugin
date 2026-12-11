@@ -1,0 +1,100 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://www.apache.org/licenses/LICENSE-2.0
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.gradle;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.UnaryOperator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.openrewrite.gradle.RecipeProofFixtures.MIGRATE_JAVA;
+import static org.openrewrite.gradle.RecipeProofFixtures.STATIC_ANALYSIS;
+
+class ProofPinTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = {MIGRATE_JAVA, STATIC_ANALYSIS})
+    void pinsEachClassAsItsConclusionRecords(String fixture) throws Exception {
+        Path jar = RecipeProofFixtures.jar(fixture);
+        UnaryOperator<byte[]> writer = ProofPin.writer();
+        for (JsonNode conclusion : RecipeProofFixtures.conclusions(fixture)) {
+            JsonNode implementation = conclusion.get("recipe").get("implementation");
+            // The JAR is the one the pins were taken from
+            assertThat(ProofPin.sha256(Files.readAllBytes(jar))).isEqualTo(implementation.get("jar").get("sha256").asText());
+            for (JsonNode pinned : implementation.get("pluginPin").get("classes")) {
+                String path = pinned.get("class").asText();
+                byte[] classFile = RecipeProofFixtures.classFile(jar, path);
+                assertThat(ProofPin.sha256(classFile)).as(path).isEqualTo(pinned.get("plainSha256").asText());
+                assertThat(ProofPin.sha256(writer.apply(classFile))).as(path).isEqualTo(pinned.get("sha256").asText());
+            }
+        }
+    }
+
+    @Test
+    void ignoresAChangedLineNumberButNotAChangedLiteral() throws Exception {
+        UnaryOperator<byte[]> writer = ProofPin.writer();
+        byte[] classFile = RecipeProofFixtures.classFile(RecipeProofFixtures.jar(STATIC_ANALYSIS),
+          "org/openrewrite/staticanalysis/EqualsAvoidsNull.class");
+        String pin = ProofPin.sha256(writer.apply(classFile));
+
+        byte[] lineMoved = ClassFileBytes.withOneLineNumberChanged(classFile);
+        assertThat(differingBytes(classFile, lineMoved)).isEqualTo(1);
+        assertThat(ProofPin.sha256(writer.apply(lineMoved))).isEqualTo(pin);
+
+        byte[] literalChanged = ClassFileBytes.withOneStringLiteralChanged(classFile);
+        assertThat(differingBytes(classFile, literalChanged)).isEqualTo(1);
+        assertThat(ProofPin.sha256(writer.apply(literalChanged))).isNotEqualTo(pin);
+    }
+
+    @Test
+    void refusesAnAttributeAsmDoesNotKnow() {
+        byte[] classFile = ClassFileBytes.withClassAttribute(
+          RecipeProofFixtures.classFile(RecipeProofFixtures.jar(STATIC_ANALYSIS),
+            "org/openrewrite/staticanalysis/EqualsAvoidsNull$1.class"),
+          "NotAnAsmAttribute", new byte[]{1, 2, 3});
+
+        assertThatThrownBy(() -> ProofPin.writer().apply(classFile))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("it has a NotAnAsmAttribute attribute, which ASM does not know");
+    }
+
+    @Test
+    void writesWithTheAsmReleaseThePluginCarries() throws Exception {
+        ClassLoader isolated = ProofPin.writer().getClass().getClassLoader();
+        Class<?> classReader = Class.forName("org.objectweb.asm.ClassReader", false, isolated);
+
+        // Not the ASM release on this test's classpath, which rewrite brings
+        assertThat(classReader.getClassLoader()).isSameAs(isolated);
+        assertThat(classReader).isNotSameAs(Class.forName("org.objectweb.asm.ClassReader"));
+    }
+
+    private static int differingBytes(byte[] a, byte[] b) {
+        assertThat(b).hasSameSizeAs(a);
+        int differing = 0;
+        for (int i = 0; i < a.length; i++) {
+            if (a[i] != b[i]) {
+                differing++;
+            }
+        }
+        return differing;
+    }
+}

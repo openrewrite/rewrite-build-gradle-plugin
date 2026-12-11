@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "kind": "recipe",
+ "recipe": {
+  "name": "org.openrewrite.staticanalysis.EqualsAvoidsNull",
+  "package": "org.openrewrite.recipe:rewrite-static-analysis",
+  "version": "2.84.0",
+  "implementation": {
+   "jar": {
+    "sha256": "03d0ef0de042227646cc7fe2f336885c8c0252c4bcc13538cd1aa3e425803441"
+   },
+   "pluginPin": {
+    "checkedBy": "the build plugin, at every build",
+    "asm": "org.ow2.asm:asm:9.9.1",
+    "parsingOptions": 0,
+    "writerFlags": 0,
+    "removedAttributes": [
+     "LineNumberTable",
+     "LocalVariableTable",
+     "LocalVariableTypeTable",
+     "SourceFile",
+     "SourceDebugExtension"
+    ],
+    "classes": [
+     {
+      "class": "org/openrewrite/staticanalysis/EqualsAvoidsNull.class",
+      "sha256": "3a6d913313cba32eda5b91afa7ff61fcda021777f2a1c654f58e220de7e045c1",
+      "plainSha256": "33a9b0ffd013057c35cf9f79aeff22f106047ed93899cac25f937e3f93572969"
+     },
+     {
+      "class": "org/openrewrite/staticanalysis/EqualsAvoidsNull$1.class",
+      "sha256": "d1ef86a7ac59194ad86f08a0e2a37dc2e94ac692526b6c4d41da84560b1ad89e",
+      "plainSha256": "68b7c359b19636c992ef9249d5766f70d402b4cb061a0af99f84e59ecff4119f"
+     }
+    ],
+    "tests": [
+     {
+      "path": "src/test/java/org/openrewrite/staticanalysis/EqualsAvoidsNullTest.java",
+      "sha256": "de5a5e154a0e15d2396bb1e02e0718c5c645071289de9a670a9196ebc6a8b018"
+     }
+    ]
+   }
+  }
+ }
+}

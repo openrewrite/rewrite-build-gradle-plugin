@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "package": "org.openrewrite.recipe:rewrite-migrate-java",
+  "version": "3.84.0",
+  "conclusions": [
+    {
+      "recipe": "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty",
+      "file": "META-INF/rewrite/proofs/org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty.json",
+      "sha256": "f7ddec6aac5843d93623637c482db0307536503be8770aede06ee54446800082",
+      "kind": "recipe",
+      "status": "current"
+    },
+    {
+      "recipe": "org.openrewrite.java.migrate.util.ListFirstAndLast",
+      "file": "META-INF/rewrite/proofs/org.openrewrite.java.migrate.util.ListFirstAndLast.json",
+      "sha256": "8b3b0114a31503360a43f87a28cf20f3a306bf21efbff372771ddb395faae39f",
+      "kind": "recipe",
+      "status": "current"
+    }
+  ]
+}

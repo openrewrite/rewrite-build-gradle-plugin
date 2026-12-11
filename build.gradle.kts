@@ -338,6 +338,42 @@ dependencies {
     }
 }
 
+// The ASM release that recipe proof pins are made with. A pin depends on the ASM release, and rewrite brings a later
+// one onto the classpath, so the plugin carries this jar whole and loads it apart (see ProofPin)
+val proofPinAsm = configurations.create("proofPinAsm") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+// Published recipe JARs whose class files the recipe proof tests read as data, never running anything in them
+val recipeProofFixtures = configurations.create("recipeProofFixtures") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+dependencies {
+    proofPinAsm("org.ow2.asm:asm:9.9.1")
+    compileOnly("org.ow2.asm:asm:9.9.1")
+
+    recipeProofFixtures("org.openrewrite.recipe:rewrite-migrate-java:3.84.0")
+    recipeProofFixtures("org.openrewrite.recipe:rewrite-static-analysis:2.84.0")
+}
+
+tasks.named<ProcessResources>("processResources") {
+    from(proofPinAsm) {
+        into("org/openrewrite/gradle")
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    inputs.files(recipeProofFixtures)
+        .withPropertyName("recipeProofFixtures")
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dorg.openrewrite.gradle.recipeProofFixtures=${recipeProofFixtures.files.joinToString(File.pathSeparator)}")
+    })
+}
+
 // Mirrors RewriteCgpPublishPlugin, which this build cannot apply to itself
 val awsAccessKeyId = System.getenv("AWS_ACCESS_KEY_ID").orEmpty()
 if (awsAccessKeyId.isNotEmpty()) {
@@ -374,5 +410,6 @@ configure<LicenseExtension> {
     strictCheck = true
     exclude("**/versions.properties")
     exclude("**/*.txt")
+    exclude("**/*.json")
     exclude("**/suppressions.xml")
 }
