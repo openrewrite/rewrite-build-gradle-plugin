@@ -30,7 +30,9 @@ import java.util.List;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.gradle.testkit.runner.TaskOutcome.FAILED;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
+import static org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE;
 
 class RewriteRecipeLibraryPluginTest {
     @TempDir
@@ -284,6 +286,59 @@ class RewriteRecipeLibraryPluginTest {
                 .withPluginClasspath()
                 .build()
                 .getOutput();
+    }
+
+    @Test
+    void licenseCheckSkipsProofConclusionsButNotJavaSources() throws Exception {
+        writeFile(settingsFile, "rootProject.name = 'my-project'");
+        //language=groovy
+        writeFile(buildFile, """
+                plugins {
+                    id 'org.openrewrite.build.recipe-library'
+                }
+                version = '1.0'
+                """);
+        File gradleDir = new File(projectDir, "gradle");
+        assertThat(gradleDir.mkdirs()).isTrue();
+        writeFile(new File(gradleDir, "licenseHeader.txt"), "Copyright the original author or authors.");
+        // Real conclusions and their index, which as JSON cannot hold a header
+        File proofs = new File(projectDir, "src/main/resources/META-INF/rewrite/proofs");
+        assertThat(proofs.mkdirs()).isTrue();
+        File[] fixtures = requireNonNull(RecipeProofFixtures.proofs(RecipeProofFixtures.STATIC_ANALYSIS).toFile().listFiles());
+        for (File fixture : fixtures) {
+            Files.copy(fixture.toPath(), new File(proofs, fixture.getName()).toPath());
+        }
+
+        BuildResult result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withArguments("licenseMain", "--stacktrace")
+                .withPluginClasspath()
+                .withDebug(true)
+                .build();
+
+        assertThat(requireNonNull(result.task(":licenseMain")).getOutcome()).isIn(SUCCESS, UP_TO_DATE);
+
+        File source = new File(projectDir, "src/main/java/org/example/NoHeader.java");
+        assertThat(source.getParentFile().mkdirs()).isTrue();
+        writeFile(source, """
+                package org.example;
+
+                class NoHeader {
+                }
+                """);
+
+        result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withArguments("licenseMain", "--stacktrace")
+                .withPluginClasspath()
+                .withDebug(true)
+                .buildAndFail();
+
+        assertThat(requireNonNull(result.task(":licenseMain")).getOutcome()).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+                .contains("Missing header in: ")
+                .contains("NoHeader.java")
+                .doesNotContain(".json");
     }
 
     private void writeFile(File destination, String content) throws IOException {

@@ -61,7 +61,9 @@ public class RewriteLicensePlugin implements Plugin<Project> {
             ext.getExcludePatterns().addAll(Arrays.asList("**/*.tokens", "**/*.config", "**/*.interp", "**/*.txt", "**/*.bat",
                     "**/*.zip", "**/*.csv", "**/gradlew", "**/*.dontunpack", "**/*.css",
                     "**/*.editorconfig", "**/*.md", "**/*.jar", "**/*.tsv.gz",
-                    "**/*.xslt", "**/*.wsdl", "**/*.scss"));
+                    "**/*.xslt", "**/*.wsdl", "**/*.scss",
+                    // JSON cannot hold a comment, so it carries no header, and licenseFormat would break it adding one
+                    "**/*.json"));
             ext.setHeader(project.getRootProject().file("gradle/licenseHeader.txt"));
             ext.mapping(new HashMap<>() {{
                 put("kt", "SLASHSTAR_STYLE");
