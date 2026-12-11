@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "recipe",
+ "recipe": {
+  "name": "org.openrewrite.java.migrate.util.ListFirstAndLast",
+  "package": "org.openrewrite.recipe:rewrite-migrate-java",
+  "version": "3.84.0",
+  "implementation": {
+   "jar": {
+    "sha256": "9edc4010bc6070836e4f00067697b5b7f7ce9f8e629afc42992519e2fe6db3c7"
+   },
+   "pluginPin": {
+    "checkedBy": "the build plugin, at every build",
+    "asm": "org.ow2.asm:asm:9.9.1",
+    "parsingOptions": 0,
+    "writerFlags": 0,
+    "removedAttributes": [
+     "LineNumberTable",
+     "LocalVariableTable",
+     "LocalVariableTypeTable",
+     "SourceFile",
+     "SourceDebugExtension"
+    ],
+    "classes": [
+     {
+      "class": "org/openrewrite/java/migrate/util/ListFirstAndLast.class",
+      "sha256": "d298a9a3f95d4f21ca9a62e766c7eb279d254e080f74de021c3374cfcbcb0fcc",
+      "plainSha256": "f2b28e7e894104481cc192af99682724e613e625610ba88ce44cca930e7e6b10"
+     },
+     {
+      "class": "org/openrewrite/java/migrate/util/ListFirstAndLast$1.class",
+      "sha256": "511018365b59a36bd00c39d6930ad6ebe79f06b293727adaf1bc8a0f6c953fcb",
+      "plainSha256": "d3a2d706eeaff37643bceb5c13dbb39531c6ce384df4735a09873de40f470fcb"
+     },
+     {
+      "class": "org/openrewrite/java/migrate/util/ListFirstAndLast$FirstLastVisitor.class",
+      "sha256": "2c92334320a2474cd908671e3608a86deaf5e5ef7d2530984f8883347f06c917",
+      "plainSha256": "07b2c15aac709949fb672040e7e080aa016ba1766d8d3a90ba445a5a4e85678e"
+     }
+    ],
+    "tests": [
+     {
+      "path": "src/test/java/org/openrewrite/java/migrate/util/ListFirstAndLastTest.java",
+      "sha256": "e30b8aa40f32f315b80352b91243129e2e96af6f96c0e05aed51b1a4849839b6"
+     }
+    ]
+   }
+  }
+ }
+}
