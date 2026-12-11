@@ -138,7 +138,9 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         }
 
         if (!problems.isEmpty()) {
-            throw new GradleException(String.join("\n\n", problems));
+            throw new GradleException(String.join("\n\n", problems) + "\n\nMaintainers at Moderne regenerate " +
+                                      "recipe proof conclusions: say on the pull request that this check failed, " +
+                                      "and one of them will push the regenerated files to it.");
         }
         getLogger().info("{} recipe proof conclusion(s) match their recipes' classes and tests", conclusions.size());
     }

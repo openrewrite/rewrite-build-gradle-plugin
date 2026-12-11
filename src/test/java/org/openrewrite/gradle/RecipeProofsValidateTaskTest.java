@@ -111,6 +111,7 @@ class RecipeProofsValidateTaskTest {
           .contains("The proof conclusion of org.openrewrite.staticanalysis.EqualsAvoidsNull no longer matches the recipe:")
           .contains(RECIPE_CLASS + " changed: its pin was 3a6d913313cba32eda5b91afa7ff61fcda021777f2a1c654f58e220de7e045c1 and is now ")
           .contains("The conclusion in src/main/resources/META-INF/rewrite/proofs/" + CONCLUSION + " must be regenerated.")
+          .contains("Maintainers at Moderne regenerate recipe proof conclusions")
           .doesNotContain(VISITOR_CLASS + " changed")
           .doesNotContain(RECIPE_TEST + " changed");
     }
