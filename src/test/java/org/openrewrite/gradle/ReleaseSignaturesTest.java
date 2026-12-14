@@ -19,13 +19,18 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -35,13 +40,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.openrewrite.gradle.RecipeProofFixtures.MIGRATE_JAVA;
 
 /**
- * The signatures of a released recipe JAR whose laws are in the format whose index is of format 2, as the first releases
- * with laws carry them, or of format 3, made with test keys as Moderne's release makes them with its own.
+ * The signatures of a released recipe JAR that carries laws, made with test keys as Moderne's release makes them with its
+ * own.
  */
 class ReleaseSignaturesTest {
     private static final String COORDINATE = "org.openrewrite.recipe:rewrite-migrate-java:3.87.0";
     private static final ReleaseFixtures.TestKey MODERNE = new ReleaseFixtures.TestKey();
     private static final ReleaseFixtures.TestKey OTHER = new ReleaseFixtures.TestKey();
+    private static final List<String> RECIPES = RecipeProofFixtures.recipes(MIGRATE_JAVA);
 
     @TempDir
     Path dir;
@@ -57,21 +63,24 @@ class ReleaseSignaturesTest {
     void verifiesTheSignaturesOfARelease() throws IOException {
         assertThat(verify(bundle(s -> {
         }, MODERNE), trusted(MODERNE))).isEmpty();
+        assertThat(ReleaseSignatures.carried(jar)).isEqualTo(ReleaseSignatures.Carried.LAWS);
         assertThat(ReleaseSignatures.carriesLaws(jar)).isTrue();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            assertThat(zip.stream().map(ZipEntry::getName).filter(n -> n.endsWith(".md"))).isEmpty();
+        }
     }
 
     @Test
     void refusesASignatureByAKeyThatIsNotTrusted() throws IOException {
         assertThat(verify(bundle(s -> {
         }, OTHER), trusted(MODERNE)))
-          .containsExactly("envelope 1 has no signature that verifies under a trusted key",
-            "envelope 2 has no signature that verifies under a trusted key");
+          .containsExactlyElementsOf(eachEnvelope(" has no signature that verifies under a trusted key"));
     }
 
     @Test
     void refusesAnEnvelopeWithNoSignature() throws IOException {
         assertThat(verify(bundle(s -> {
-        }), trusted(MODERNE))).hasSize(2)
+        }), trusted(MODERNE))).hasSize(RECIPES.size())
           .allSatisfy(p -> assertThat(p).contains("has no signature that verifies"));
     }
 
@@ -80,9 +89,9 @@ class ReleaseSignaturesTest {
         Path bundle = bundle(s -> {
         }, MODERNE);
         // The JAR is replaced after the release signed it
-        Files.write(jar, Files.readAllBytes(jar), java.nio.file.StandardOpenOption.APPEND);
+        Files.write(jar, Files.readAllBytes(jar), StandardOpenOption.APPEND);
 
-        assertThat(verify(bundle, trusted(MODERNE))).hasSize(2)
+        assertThat(verify(bundle, trusted(MODERNE))).hasSize(RECIPES.size())
           .allSatisfy(p -> assertThat(p).contains("not " + COORDINATE + " with the SHA-256 "));
     }
 
@@ -90,7 +99,7 @@ class ReleaseSignaturesTest {
     void refusesASignatureForAnotherCoordinate() throws IOException {
         Path bundle = bundle(s -> ((ObjectNode) s.get("subject").get(0)).put("name", "org.example:other:1.0.0"), MODERNE);
 
-        assertThat(verify(bundle, trusted(MODERNE))).hasSize(2)
+        assertThat(verify(bundle, trusted(MODERNE))).hasSize(RECIPES.size())
           .allSatisfy(p -> assertThat(p).contains("org.example:other:1.0.0"));
     }
 
@@ -99,26 +108,53 @@ class ReleaseSignaturesTest {
         Path bundle = bundle(s -> ((ObjectNode) s.get("predicate").get("theorem")).put("term", "0".repeat(64)), MODERNE);
 
         assertThat(verify(bundle, trusted(MODERNE)))
-          .contains("envelope 1 signs another statement than the JAR carries for " +
-                    "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty");
+          .contains("envelope 1 signs another statement than the JAR carries for " + RECIPES.get(0));
     }
 
     @Test
-    void refusesAJarWhoseBlueprintIsNotTheOneSigned() throws IOException {
-        Path bundle = bundle(s -> ((ObjectNode) s.get("predicate").get("blueprint")).put("sha256", "1".repeat(64)), MODERNE);
+    void refusesAStatementSignedWithoutItsWitnessesCode() throws IOException {
+        Path bundle = bundle(s -> ((ObjectNode) s.get("predicate").get("evidence").get("witnesses").get(0))
+          .putArray("before"), MODERNE);
 
-        assertThat(verify(bundle, trusted(MODERNE)))
-          .anySatisfy(p -> assertThat(p).startsWith("envelope 1 records another blueprint than the JAR carries"));
+        assertThat(verify(bundle, trusted(MODERNE))).containsExactlyElementsOf(IntStream.range(0, RECIPES.size())
+          .mapToObj(i -> "envelope " + (i + 1) + " signs another statement than the JAR carries for " + RECIPES.get(i))
+          .toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://moderne.io/attestation/recipe-law/v2", "https://moderne.io/attestation/recipe-law/v1"})
+    void refusesAReleaseWhoseStatementsAreOfAVersionedPredicateType(String predicateType) throws IOException {
+        // A JAR whose index lists laws, and whose statements are of another predicate type, signed as it carries them
+        Path versioned = dir.resolve("versioned/rewrite-migrate-java-3.87.0.jar");
+        Files.createDirectories(versioned.getParent());
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(versioned));
+             Stream<Path> laws = Files.list(RecipeProofFixtures.laws(MIGRATE_JAVA))) {
+            for (Path law : laws.sorted().toList()) {
+                zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + law.getFileName()));
+                zip.write(Files.readString(law).replace("\"" + RecipeLaws.PREDICATE_TYPE + "\"", "\"" + predicateType + "\"")
+                  .getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        Path bundle = versioned.resolveSibling(versioned.getFileName() + ".intoto.jsonl");
+        Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, COORDINATE, versioned,
+          s -> s.put("predicateType", predicateType), MODERNE));
+
+        assertThat(ReleaseSignatures.carried(versioned)).isEqualTo(ReleaseSignatures.Carried.LAWS);
+        assertThat(ReleaseSignatures.verify(COORDINATE, versioned, bundle, trusted(MODERNE)))
+          .containsExactlyElementsOf(eachEnvelope(" signs a statement of the predicate type \"" + predicateType +
+                                                  "\", not https://moderne.io/attestation/recipe-law"));
     }
 
     @Test
     void refusesABundleWithAnotherNumberOfEnvelopes() throws IOException {
         Path bundle = bundle(s -> {
         }, MODERNE);
-        Files.writeString(bundle, Files.readAllLines(bundle).get(0) + "\n");
+        Files.writeString(bundle, Files.readString(bundle) + Files.readAllLines(bundle).get(0) + "\n");
 
         assertThat(verify(bundle, trusted(MODERNE)))
-          .containsExactly("the bundle has 1 envelope(s), and the JAR's index lists 2 law(s)");
+          .containsExactly("the bundle has " + (RECIPES.size() + 1) + " envelope(s), and the JAR's index lists " +
+                           RECIPES.size() + " law(s)");
     }
 
     @Test
@@ -127,7 +163,7 @@ class ReleaseSignaturesTest {
         }, MODERNE);
         Files.writeString(bundle, Files.readString(bundle).replace(ReleaseSignatures.PAYLOAD_TYPE, "text/plain"));
 
-        assertThat(verify(bundle, trusted(MODERNE))).hasSize(2)
+        assertThat(verify(bundle, trusted(MODERNE))).hasSize(RECIPES.size())
           .allSatisfy(p -> assertThat(p).contains("has the payload type \"text/plain\""));
     }
 
@@ -145,67 +181,32 @@ class ReleaseSignaturesTest {
         // The old key leaked and was removed; only the bundle CGP signed again with the new key verifies
         Path original = bundle(s -> {
         }, OTHER);
-        assertThat(verify(original, trusted(MODERNE))).hasSize(2);
+        assertThat(verify(original, trusted(MODERNE))).hasSize(RECIPES.size());
         assertThat(verify(bundle(s -> {
         }, MODERNE), trusted(MODERNE))).isEmpty();
     }
 
-    @Test
-    void verifiesTheSignaturesOfAReleaseOfFormat3() throws IOException {
-        Path third = ReleaseFixtures.recipeJar(dir.resolve("third/rewrite-migrate-java-3.88.0.jar"), MIGRATE_JAVA,
-          RecipeLaws.Format.LAWS);
-        assertThat(ReleaseSignatures.carriesLaws(third)).isTrue();
-        try (ZipFile zip = new ZipFile(third.toFile())) {
-            assertThat(zip.stream().map(ZipEntry::getName).filter(n -> n.endsWith(".md"))).isEmpty();
-        }
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    void aJarWhoseIndexHasAFormatCarriesEarlierProofsAndNoLaws(int format) throws IOException {
+        Path earlier = ReleaseFixtures.earlierRecipeJar(dir.resolve("earlier/rewrite-migrate-java-3.87.0.jar"),
+          MIGRATE_JAVA, format);
 
-        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS, s -> {
-        }, MODERNE), trusted(MODERNE))).isEmpty();
-        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS, s -> {
-        }, OTHER), trusted(MODERNE))).hasSize(2)
-          .allSatisfy(p -> assertThat(p).contains("has no signature that verifies"));
-        // the release signed statements whose first witness has no code before the edit
-        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS,
-          s -> ((ObjectNode) s.get("predicate").get("evidence").get("witnesses").get(0)).putArray("before"), MODERNE),
-          trusted(MODERNE)))
-          .containsExactly("envelope 1 signs another statement than the JAR carries for " +
-                           "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty",
-            "envelope 2 signs another statement than the JAR carries for " +
-            "org.openrewrite.java.migrate.util.ListFirstAndLast");
+        assertThat(ReleaseSignatures.carried(earlier)).isEqualTo(ReleaseSignatures.Carried.EARLIER_PROOFS);
+        assertThat(ReleaseSignatures.carriesLaws(earlier)).isFalse();
     }
 
     @Test
-    void refusesAReleaseOfFormat3WhoseStatementsAreOfTheFirstVersion() throws IOException {
-        // A JAR whose index is of format 3 and whose statements are those of format 2, signed as it carries them
-        Path mixed = dir.resolve("mixed/rewrite-migrate-java-3.88.0.jar");
-        Files.createDirectories(mixed.getParent());
-        Path third = RecipeProofFixtures.laws(MIGRATE_JAVA, RecipeLaws.Format.LAWS);
-        Path first = RecipeProofFixtures.laws(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(mixed))) {
-            for (String name : List.of("index.json", "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty.intoto.json",
-              "org.openrewrite.java.migrate.util.ListFirstAndLast.intoto.json")) {
-                zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + name));
-                zip.write(Files.readAllBytes((name.equals("index.json") ? third : first).resolve(name)));
-                zip.closeEntry();
-            }
+    void aJarWithoutAnIndexCarriesNothing() throws IOException {
+        Path plain = dir.resolve("plain/recipes-1.0.0.jar");
+        Files.createDirectories(plain.getParent());
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(plain))) {
+            zip.putNextEntry(new ZipEntry("org/example/Recipe.class"));
+            zip.write(new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE});
+            zip.closeEntry();
         }
-        Path bundle = dir.resolve("mixed/rewrite-migrate-java-3.88.0.jar.intoto.jsonl");
-        Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS, COORDINATE,
-          mixed, s -> {
-          }, MODERNE));
 
-        assertThat(ReleaseSignatures.verify(COORDINATE, mixed, bundle, trusted(MODERNE))).hasSize(2)
-          .allSatisfy(p -> assertThat(p).contains("signs another statement than the JAR carries"));
-    }
-
-    @Test
-    void aReleaseOfFormat2StillVerifiesWithItsBlueprints() throws IOException {
-        assertThat(RecipeProofFixtures.read(RecipeProofFixtures.laws(MIGRATE_JAVA).resolve("index.json")).get("format").asInt())
-          .isEqualTo(2);
-        assertThat(ReleaseFixtures.statements(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS))
-          .allSatisfy(s -> assertThat(s.get("predicateType").asText()).isEqualTo("https://moderne.io/attestation/recipe-law/v1"));
-        assertThat(verify(bundle(s -> {
-        }, MODERNE), trusted(MODERNE))).isEmpty();
+        assertThat(ReleaseSignatures.carried(plain)).isEqualTo(ReleaseSignatures.Carried.NOTHING);
     }
 
     @Test
@@ -233,11 +234,11 @@ class ReleaseSignaturesTest {
         return bundle;
     }
 
-    private Path bundle(Path jar, RecipeLaws.Format format, Consumer<ObjectNode> edit, ReleaseFixtures.TestKey... keys)
-            throws IOException {
-        Path bundle = jar.resolveSibling(jar.getFileName() + ".intoto.jsonl");
-        Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, format, COORDINATE, jar, edit, keys));
-        return bundle;
+    /**
+     * The same problem with each envelope of the bundle, one per law.
+     */
+    private static List<String> eachEnvelope(String problem) {
+        return IntStream.rangeClosed(1, RECIPES.size()).mapToObj(i -> "envelope " + i + problem).toList();
     }
 
     private static List<ReleaseSignatures.TrustedKey> trusted(ReleaseFixtures.TestKey key) {

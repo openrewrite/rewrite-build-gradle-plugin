@@ -50,7 +50,7 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
             task.getProofsDirectory().convention(project.getLayout().getProjectDirectory().dir("src/main/resources/META-INF/rewrite/proofs"));
             task.getProjectDirectory().convention(project.getLayout().getProjectDirectory());
             // The JAR that is published, as for the recipe marketplace tasks: its class files are the ones a
-            // conclusion's pins were taken from
+            // statement's pins were taken from
             if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
                 task.getRecipeJar().convention(project.getTasks().named(ShadowJavaPlugin.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
             } else {

@@ -15,10 +15,10 @@
  */
 package org.openrewrite.gradle;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -30,9 +30,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -92,24 +90,37 @@ final class ReleaseFixtures {
     }
 
     /**
-     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/}, in format 2, and
-     * a class.
+     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/}, and a class.
      */
     static Path recipeJar(Path file, String fixture) throws IOException {
-        return recipeJar(file, fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
+        return recipeJar(file, fixture, null);
     }
 
     /**
-     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/}, in a format, and
-     * a class.
+     * A recipe JAR as a release before the laws took their present shape shipped it: a fixture's files, with an index
+     * that has the {@code format} field those releases carried.
      */
-    static Path recipeJar(Path file, String fixture, RecipeLaws.Format format) throws IOException {
+    static Path earlierRecipeJar(Path file, String fixture, int format) throws IOException {
+        return recipeJar(file, fixture, index -> {
+            ObjectNode earlier = JSON.createObjectNode().put("format", format);
+            earlier.setAll(index.deepCopy());
+            index.removeAll().setAll(earlier);
+        });
+    }
+
+    private static Path recipeJar(Path file, String fixture, @Nullable Consumer<ObjectNode> editIndex) throws IOException {
         Files.createDirectories(file.getParent());
         try (OutputStream out = Files.newOutputStream(file); ZipOutputStream zip = new ZipOutputStream(out);
-             Stream<Path> laws = Files.list(RecipeProofFixtures.laws(fixture, format))) {
+             Stream<Path> laws = Files.list(RecipeProofFixtures.laws(fixture))) {
             for (Path law : laws.sorted().toList()) {
                 zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + law.getFileName()));
-                zip.write(Files.readAllBytes(law));
+                if (editIndex != null && law.getFileName().toString().equals(RecipeLaws.INDEX)) {
+                    ObjectNode index = (ObjectNode) RecipeProofFixtures.read(law);
+                    editIndex.accept(index);
+                    zip.write(JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(index));
+                } else {
+                    zip.write(Files.readAllBytes(law));
+                }
                 zip.closeEntry();
             }
             zip.putNextEntry(new ZipEntry("org/example/Recipe.class"));
@@ -120,35 +131,14 @@ final class ReleaseFixtures {
     }
 
     /**
-     * The statements a fixture's JAR carries in a format, in the order of its index.
-     */
-    static List<ObjectNode> statements(String fixture, RecipeLaws.Format format) {
-        List<ObjectNode> statements = new ArrayList<>();
-        Path laws = RecipeProofFixtures.laws(fixture, format);
-        for (JsonNode entry : RecipeProofFixtures.read(laws.resolve("index.json")).get("laws")) {
-            String file = entry.get("statement").get("file").asText();
-            statements.add((ObjectNode) RecipeProofFixtures.read(laws.resolve(file.substring(file.lastIndexOf('/') + 1))));
-        }
-        return statements;
-    }
-
-    /**
-     * The bundle the release publishes beside a JAR of format 2: each statement with its subject filled in with the JAR,
-     * signed by each key, one envelope a line. {@code edit} may change a statement after its subject is filled in.
+     * The bundle the release publishes beside a JAR: each statement with its subject filled in with the JAR, signed by
+     * each key, one envelope a line. {@code edit} may change a statement after its subject is filled in.
      */
     static String bundle(String fixture, String coordinate, Path jar, Consumer<ObjectNode> edit, TestKey... keys)
             throws IOException {
-        return bundle(fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS, coordinate, jar, edit, keys);
-    }
-
-    /**
-     * The bundle the release publishes beside a JAR of a format.
-     */
-    static String bundle(String fixture, RecipeLaws.Format format, String coordinate, Path jar, Consumer<ObjectNode> edit,
-                         TestKey... keys) throws IOException {
         String sha256 = ProofPin.sha256(Files.readAllBytes(jar));
         StringBuilder lines = new StringBuilder();
-        for (ObjectNode statement : statements(fixture, format)) {
+        for (ObjectNode statement : RecipeProofFixtures.statements(fixture)) {
             ArrayNode subject = statement.putArray("subject");
             subject.addObject().put("name", coordinate).putObject("digest").put("sha256", sha256);
             edit.accept(statement);

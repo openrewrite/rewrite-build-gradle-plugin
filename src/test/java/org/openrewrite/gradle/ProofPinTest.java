@@ -34,18 +34,21 @@ class ProofPinTest {
 
     @ParameterizedTest
     @ValueSource(strings = {MIGRATE_JAVA, STATIC_ANALYSIS})
-    void pinsEachClassAsItsConclusionRecords(String fixture) throws Exception {
+    void pinsEachClassAsItsStatementRecords(String fixture) throws Exception {
         Path jar = RecipeProofFixtures.jar(fixture);
         UnaryOperator<byte[]> writer = ProofPin.writer();
-        for (JsonNode conclusion : RecipeProofFixtures.conclusions(fixture)) {
-            JsonNode implementation = conclusion.get("recipe").get("implementation");
+        for (JsonNode statement : RecipeProofFixtures.statements(fixture)) {
+            JsonNode pins = statement.get("predicate").get("evidence").get("pins");
             // The JAR is the one the pins were taken from
-            assertThat(ProofPin.sha256(Files.readAllBytes(jar))).isEqualTo(implementation.get("jar").get("sha256").asText());
-            for (JsonNode pinned : implementation.get("pluginPin").get("classes")) {
+            assertThat(ProofPin.sha256(Files.readAllBytes(jar))).isEqualTo(pins.get("jar").get("sha256").asText());
+            for (JsonNode pinned : pins.get("plugin").get("classes")) {
                 String path = pinned.get("class").asText();
                 byte[] classFile = RecipeProofFixtures.classFile(jar, path);
-                assertThat(ProofPin.sha256(classFile)).as(path).isEqualTo(pinned.get("plainSha256").asText());
                 assertThat(ProofPin.sha256(writer.apply(classFile))).as(path).isEqualTo(pinned.get("sha256").asText());
+                // The digest of the class file as it is, which a statement may record beside its pin
+                if (pinned.has("plainSha256")) {
+                    assertThat(ProofPin.sha256(classFile)).as(path).isEqualTo(pinned.get("plainSha256").asText());
+                }
             }
         }
     }

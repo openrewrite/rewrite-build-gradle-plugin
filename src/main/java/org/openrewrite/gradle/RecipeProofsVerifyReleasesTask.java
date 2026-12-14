@@ -45,8 +45,9 @@ import java.util.Map;
 
 /**
  * Checks the signatures of the released recipe JARs a module's build reads: every JAR on its runtime class path whose
- * {@code META-INF/rewrite/proofs/index.json} lists laws, of format 2 or 3, against Moderne's keys built into the plugin
- * ({@link ModerneKeys}) and any others {@link RecipeProofsExtension} trusts ({@link ReleaseSignatures}).
+ * {@code META-INF/rewrite/proofs/index.json} lists laws, against Moderne's keys built into the plugin
+ * ({@link ModerneKeys}) and any others {@link RecipeProofsExtension} trusts ({@link ReleaseSignatures}). A JAR whose
+ * index has a {@code format} field carries recipe proofs of an earlier shape: it is skipped, and never fails the build.
  * <p>
  * For each such JAR it checks the current bundle of DSSE envelopes first, which CGP serves from its attestations path
  * ({@link RecipeProofsExtension#getAttestations()}) and signs again whenever Moderne rotates its key. Where CGP serves
@@ -131,11 +132,19 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
         List<String> problems = new ArrayList<>();
         int verified = 0;
         for (ResolvedArtifactResult jar : getRecipeJars().get()) {
-            if (!(jar.getId().getComponentIdentifier() instanceof ModuleComponentIdentifier module) ||
-                !ReleaseSignatures.carriesLaws(jar.getFile().toPath())) {
+            if (!(jar.getId().getComponentIdentifier() instanceof ModuleComponentIdentifier module)) {
                 continue;
             }
             String coordinate = module.getGroup() + ":" + module.getModule() + ":" + module.getVersion();
+            ReleaseSignatures.Carried carried = ReleaseSignatures.carried(jar.getFile().toPath());
+            if (carried == ReleaseSignatures.Carried.EARLIER_PROOFS) {
+                getLogger().info("{} carries recipe proofs of an earlier shape (its index.json has a format field), " +
+                                 "whose signatures this plugin does not check", coordinate);
+                continue;
+            }
+            if (carried != ReleaseSignatures.Carried.LAWS) {
+                continue;
+            }
             String name = module.getModule() + "-" + module.getVersion() + "." + ReleaseSignatures.BUNDLE_EXTENSION;
             Path bundle = current(module, name);
             String from = "the current signatures CGP serves";

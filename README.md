@@ -221,15 +221,35 @@ to the names of the options to look at:
 each test that turns off a check that passes. The property is an input of the task, so tests that passed without it
 run again.
 
-## Recipe proof conclusions
+## Recipe laws
 
-A recipe module can ship proof conclusions under `src/main/resources/META-INF/rewrite/proofs/`: one JSON file for
-each recipe, and an `index.json` that lists them with the SHA-256 of each file. Each conclusion is pinned to the
-recipe's implementation, and `org.openrewrite.build.recipe-library-base` checks the pins in the `recipeProofsValidate`
-task, which `check` runs. When a recipe's compiled code or tests no longer match its conclusion, the build fails until
-the conclusion is regenerated. There is no mode that only warns.
+A recipe module can ship, under `src/main/resources/META-INF/rewrite/proofs/`, the law that each recipe's edits are
+instances of, with the recipe's evidence for it. rewrite-verification generates these files: one unsigned in-toto
+statement `<recipe>.intoto.json` for each recipe, and an `index.json` that lists the statements.
+`org.openrewrite.build.recipe-library-base` checks them in the `recipeProofsValidate` task, which `check` runs. When a
+recipe's compiled code or tests no longer match its statement, the build fails until the statement is regenerated.
+There is no mode that only warns.
 
-A conclusion's `recipe.implementation.pluginPin` lists:
+`index.json` has exactly three members: `package` (`group:artifact`), `version` and `laws`. Each entry of `laws` has
+exactly `recipe`, `law` (the name the statement gives the law at `predicate.theorem.term`), `relation`, `statement` (its
+`file`, `META-INF/rewrite/proofs/<recipe>.intoto.json`, and its `sha256`) and `status`.
+
+Each statement is an in-toto Statement v1 (`_type` `https://in-toto.io/Statement/v1`) of the predicate type
+`https://moderne.io/attestation/recipe-law`. Its one subject names the module, `group:artifact`, with an empty digest:
+the statement is unsigned until the module is released. Its predicate holds the law (`theorem`), the recipe's
+`evidence` and its `provenance`. Every witness in the evidence carries its test's source files before and after the
+recipe's edit, as `before` and `after`, each a non-empty list of texts. CGP renders the page a person reads from the
+signed statement, so a statement that names a blueprint is refused.
+
+The task also checks the directory as a whole:
+
+- The index lists every statement once, with the SHA-256 of the file after each CR LF in it is made a single LF.
+- The directory holds nothing else. A Markdown blueprint `<recipe>.md`, any other JSON file, or a statement the index
+  does not list fails the build.
+- An `index.json` with a `format` field holds recipe proofs of an earlier shape. The task reads nothing more of the
+  directory and fails, since the files must be regenerated.
+
+A statement pins its recipe at `predicate.evidence.pins.plugin`, which lists:
 
 - `classes`: each class file of the recipe and its visitors, by its path in the recipe JAR, with the SHA-256 of the
   class as ASM writes it back without its `LineNumberTable`, `LocalVariableTable`, `LocalVariableTypeTable`,
@@ -238,42 +258,30 @@ A conclusion's `recipe.implementation.pluginPin` lists:
   with an attribute ASM does not know is refused rather than pinned.
 - `tests`: each test source of the recipe, by its path in the module, with the SHA-256 of the file after each CR LF
   in it is made a single LF, so that a checkout with `core.autocrlf=true` gives the same digest. A CR that no LF follows
-  is kept. The SHA-256 that `index.json` records of each conclusion is compared under the same rule.
+  is kept.
 - How the pin was made, which has to be how this plugin makes it: `asm` (`org.ow2.asm:asm:9.9.1`), `parsingOptions`
   (`0`, read by `ClassReader` with no options), `writerFlags` (`0`, written by `new ClassWriter(0)`) and
   `removedAttributes` (the five above).
 
 The class files are read from the JAR the build publishes, the shadow JAR where there is one. The digest of a class
 depends on the ASM release as well as on the class, so the plugin carries ASM 9.9.1 and loads it apart from the ASM on
-the build's classpath. A module without `META-INF/rewrite/proofs/` skips the task.
+the build's classpath. A module without `META-INF/rewrite/proofs/` skips the task. Nothing is signed at a module's own
+build.
 
-### Laws with their evidence, and their signatures
-
-Where `index.json` is of format 3, each recipe ships instead the law its edits are instances of, with the recipe's
-evidence for it, as one file that rewrite-verification generates: an unsigned in-toto statement `<recipe>.intoto.json`
-(predicate type `https://moderne.io/attestation/recipe-law/v2`), whose witnesses carry their tests' source files before
-and after the recipe's edit. CGP renders the page a person reads from the signed statement. The statement carries the
-same pin at `predicate.evidence.pins.plugin`, which `recipeProofsValidate` checks as above, and the task checks that it
-names no blueprint and that each witness has its code. The index lists every statement with its SHA-256; a conclusion of
-format 1 or a blueprint left beside them fails the build: a directory holds the files of one format. The statement's
-subject names the module with an empty digest. Nothing is signed at a module's own build.
-
-Where `index.json` is of format 2, as rewrite-static-analysis 2.85.3 and 2.86.0 and rewrite-migrate-java 3.86.3 and
-3.87.0 carry it, each statement is of `https://moderne.io/attestation/recipe-law/v1` and has a Markdown blueprint
-`<recipe>.md` beside it. The statement records the blueprint's SHA-256 at `predicate.blueprint`, so a blueprint edited
-by hand fails the build too, and the index lists every blueprint and statement with its SHA-256. The plugin keeps
-reading this format. A module moves to format 3 by committing the files rewrite-verification regenerates and deleting
-its blueprints; plugin releases before this one do not read format 3, so the module needs this release or a later one.
+### Signatures of released recipe JARs
 
 When a module is released, Moderne fills in each statement's subject with the released JAR and its SHA-256, signs it
 in a DSSE envelope (ECDSA on P-256 with SHA-256) and publishes the envelopes beside the JAR as
 `<artifact>-<version>.jar.intoto.jsonl`, one line per law of the index. CGP also serves the current bundle of each
 release from its attestations path, and signs it again whenever Moderne rotates its key. `recipeProofsVerifyReleases`,
-which `check` runs, checks every released JAR on the module's runtime classpath whose index is of format 2 or 3: the
-current bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or
-the build is offline). It checks each signature against the keys the build trusts, the subject against the JAR, the
-signed statement against the one the JAR carries and its predicate type against the index's format, and, for format 2,
-the blueprint inside the JAR against the one the statement records.
+which `check` runs, checks every released JAR on the module's runtime classpath whose index lists laws: the current
+bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or the
+build is offline). It checks each signature against the keys the build trusts, the subject against the JAR, the signed
+statement against the one the JAR carries, and the signed statement's predicate type, which must be
+`https://moderne.io/attestation/recipe-law`.
+
+A released JAR whose index has a `format` field carries recipe proofs of an earlier shape. The task skips it, saying so
+at info level, and such a JAR never fails the build.
 
 Moderne's public keys are built into the plugin (`moderne-recipe-law-keys.pem`; today one key, AWS KMS
 `alias/codegenome-recipe-laws-1`, keyid `54a3ba15689bfb9f7225157854df660e81a61e2fdbf2decfc7a912d386b96756`), so the task
@@ -296,7 +304,7 @@ signed no longer verifies until CGP has signed it again. During a planned rotati
 has signed every release again, and the plugin release that adds the new key comes before the one that drops the old
 key. A signature that does not verify fails the
 build. A released JAR with laws and no signatures is reported, and fails the build only where `requireSignatures` is
-set. The format is described in rewrite-verification's `docs/conclusion-format.md`.
+set. rewrite-verification's `docs/conclusion-format.md` describes the files.
 
 ## Publishing
 

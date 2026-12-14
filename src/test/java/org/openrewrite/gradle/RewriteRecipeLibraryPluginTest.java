@@ -301,10 +301,10 @@ class RewriteRecipeLibraryPluginTest {
         File gradleDir = new File(projectDir, "gradle");
         assertThat(gradleDir.mkdirs()).isTrue();
         writeFile(new File(gradleDir, "licenseHeader.txt"), "Copyright the original author or authors.");
-        // Real conclusions and their index, which as JSON cannot hold a header
+        // Real statements of laws and their index, which as JSON cannot hold a header
         File proofs = new File(projectDir, "src/main/resources/META-INF/rewrite/proofs");
         assertThat(proofs.mkdirs()).isTrue();
-        File[] fixtures = requireNonNull(RecipeProofFixtures.proofs(RecipeProofFixtures.STATIC_ANALYSIS).toFile().listFiles());
+        File[] fixtures = requireNonNull(RecipeProofFixtures.laws(RecipeProofFixtures.STATIC_ANALYSIS).toFile().listFiles());
         for (File fixture : fixtures) {
             Files.copy(fixture.toPath(), new File(proofs, fixture.getName()).toPath());
         }

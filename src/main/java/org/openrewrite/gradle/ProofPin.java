@@ -31,7 +31,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarInputStream;
 
 /**
- * How the build plugin pins a recipe's class files and test sources, as a recipe proof conclusion records it.
+ * How the build plugin pins a recipe's class files and test sources, as the statement of a recipe's law records it.
  * <p>
  * The pin of a class file is the SHA-256 of the bytes {@link ProofPinWriter} writes, and those bytes depend on the
  * ASM release as well as on the class: the order of the rebuilt constant pool, and the short or long form of an
@@ -70,7 +70,7 @@ final class ProofPin {
 
     /**
      * The SHA-256 of a text file after each CR LF pair in it is made a single LF: the pin of a test source, and the
-     * digest {@code index.json} records of a conclusion. A checkout with {@code core.autocrlf=true}, the default of Git
+     * digest {@code index.json} records of a statement. A checkout with {@code core.autocrlf=true}, the default of Git
      * for Windows, gives a file CRLF line endings, and neither digest should depend on how the file was checked out.
      * A CR that no LF follows is kept, as Git keeps it.
      */
