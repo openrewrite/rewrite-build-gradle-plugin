@@ -38,8 +38,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Verifies the signatures Moderne publishes for a released recipe JAR whose {@code META-INF/rewrite/proofs/index.json} is
- * of format 2.
+ * Verifies the signatures Moderne publishes for a released recipe JAR whose {@code META-INF/rewrite/proofs/index.json}
+ * lists laws, in format 3 or in format 2 ({@link RecipeLaws.Format}).
  * <p>
  * At release, Moderne fills in the subject of each unsigned statement the JAR carries with the released JAR's coordinate
  * and SHA-256, signs it in a DSSE envelope and publishes the envelopes as one file, {@code
@@ -48,7 +48,8 @@ import java.util.zip.ZipFile;
  * its attestations path. A line verifies when its payload type is in-toto's, one of its signatures verifies under a
  * trusted key (ECDSA on P-256 with SHA-256, over the DSSE pre-authentication encoding of the payload), its one subject
  * is the released JAR, by coordinate and SHA-256, and its statement is the one the JAR carries at that position, except
- * for the subject. The blueprint inside the JAR must also be the one the statement records.
+ * for the subject, of the predicate type its index's format lists. In a JAR of format 2 the blueprint inside the JAR must
+ * also be the one the statement records; a JAR of format 3 has no blueprint.
  */
 final class ReleaseSignatures {
     static final String PAYLOAD_TYPE = "application/vnd.in-toto+json";
@@ -105,11 +106,19 @@ final class ReleaseSignatures {
         List<String> problems = new ArrayList<>();
         List<JsonNode> statements = new ArrayList<>();
         List<byte[]> blueprints = new ArrayList<>();
+        RecipeLaws.Format format;
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             JsonNode index = JSON.readTree(read(zip, RecipeLaws.PREFIX + RecipeProofsValidateTask.INDEX));
+            format = RecipeLaws.Format.of(index);
+            if (format == null) {
+                problems.add("the JAR's index lists no laws in a format this plugin reads");
+                return problems;
+            }
             for (JsonNode entry : index.path("laws")) {
                 statements.add(JSON.readTree(read(zip, entry.path("statement").path("file").asText())));
-                blueprints.add(read(zip, entry.path("blueprint").path("file").asText()));
+                if (format.blueprints()) {
+                    blueprints.add(read(zip, entry.path("blueprint").path("file").asText()));
+                }
             }
         }
         String jarSha256 = sha256(Files.readAllBytes(jar));
@@ -153,13 +162,15 @@ final class ReleaseSignatures {
             if (!carried.path("_type").equals(signed.path("_type")) ||
                 !carried.path("predicateType").equals(signed.path("predicateType")) ||
                 !carried.path("predicate").equals(signed.path("predicate")) ||
-                !RecipeLaws.PREDICATE_TYPE.equals(signed.path("predicateType").asText())) {
+                !format.predicateType.equals(signed.path("predicateType").asText())) {
                 problems.add(where + " signs another statement than the JAR carries for " +
                              carried.path("predicate").path("evidence").path("recipe").asText());
             }
-            String blueprint = ProofPin.textSha256(blueprints.get(i));
-            if (!blueprint.equals(signed.path("predicate").path("blueprint").path("sha256").asText())) {
-                problems.add(where + " records another blueprint than the JAR carries (its SHA-256 is " + blueprint + ")");
+            if (format.blueprints()) {
+                String blueprint = ProofPin.textSha256(blueprints.get(i));
+                if (!blueprint.equals(signed.path("predicate").path("blueprint").path("sha256").asText())) {
+                    problems.add(where + " records another blueprint than the JAR carries (its SHA-256 is " + blueprint + ")");
+                }
             }
         }
         return problems;
@@ -212,7 +223,7 @@ final class ReleaseSignatures {
     }
 
     /**
-     * Whether a JAR carries laws in the format whose index is of format 2.
+     * Whether a JAR carries laws, in an index of format 2 or 3.
      */
     static boolean carriesLaws(Path jar) {
         try (ZipFile zip = new ZipFile(jar.toFile())) {
@@ -221,8 +232,7 @@ final class ReleaseSignatures {
                 return false;
             }
             try (InputStream in = zip.getInputStream(entry)) {
-                JsonNode index = JSON.readTree(in);
-                return index != null && index.path("format").asInt() == RecipeLaws.FORMAT;
+                return RecipeLaws.Format.of(JSON.readTree(in)) != null;
             }
         } catch (IOException e) {
             return false;

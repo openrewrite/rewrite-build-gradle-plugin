@@ -45,7 +45,7 @@ import java.util.Map;
 
 /**
  * Checks the signatures of the released recipe JARs a module's build reads: every JAR on its runtime class path whose
- * {@code META-INF/rewrite/proofs/index.json} is of format 2, against Moderne's keys built into the plugin
+ * {@code META-INF/rewrite/proofs/index.json} lists laws, of format 2 or 3, against Moderne's keys built into the plugin
  * ({@link ModerneKeys}) and any others {@link RecipeProofsExtension} trusts ({@link ReleaseSignatures}).
  * <p>
  * For each such JAR it checks the current bundle of DSSE envelopes first, which CGP serves from its attestations path
