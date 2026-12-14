@@ -42,8 +42,8 @@ public class RewriteDependencyCheckPlugin implements Plugin<Project> {
 
         project.getExtensions().configure(DependencyCheckExtension.class, ext -> {
             ext.getAnalyzers().setAssemblyEnabled(false);
-            ext.getAnalyzers().setNodeAuditEnabled(false);
-            ext.getAnalyzers().setNodeEnabled(false);
+            ext.getAnalyzers().getNodeAudit().setEnabled(false);
+            ext.getAnalyzers().getNodePackage().setEnabled(false);
             ext.getAnalyzers().getRetirejs().setEnabled(false);
             ext.getFailBuildOnCVSS().set(failBuildOnCVSS);
             ext.getFormat().set(format);

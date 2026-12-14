@@ -52,8 +52,20 @@ final class RecipeProofFixtures {
     }
 
     static Path proofs(String fixture) {
+        return directory("recipe-proofs/", fixture);
+    }
+
+    /**
+     * The same recipes' laws with their evidence, in the format whose index is of format 2, as rewrite-verification
+     * re-issued them on 14 December 2026 from the conclusions of format 1 (their pins are the same).
+     */
+    static Path laws(String fixture) {
+        return directory("recipe-laws/", fixture);
+    }
+
+    private static Path directory(String root, String fixture) {
         URL index = RecipeProofFixtures.class.getClassLoader()
-                .getResource("recipe-proofs/" + fixture + "/META-INF/rewrite/proofs/index.json");
+                .getResource(root + fixture + "/META-INF/rewrite/proofs/index.json");
         try {
             return Path.of(Objects.requireNonNull(index, fixture).toURI()).getParent();
         } catch (URISyntaxException e) {
