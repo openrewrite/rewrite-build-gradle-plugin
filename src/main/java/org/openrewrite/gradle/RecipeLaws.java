@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
@@ -68,6 +69,7 @@ final class RecipeLaws {
      * The field by which an index of an earlier shape declared its format.
      */
     private static final String FORMAT = "format";
+    private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final Set<String> INDEX_MEMBERS = Set.of("package", "version", "laws");
     private static final Set<String> ENTRY_MEMBERS = Set.of("recipe", "law", "relation", "statement", "status");
     private static final Set<String> STATEMENT_FILE_MEMBERS = Set.of("file", "sha256");
@@ -199,9 +201,10 @@ final class RecipeLaws {
         String law = text(entry, "law");
         String statementFile = text(entry.path("statement"), "file");
         String statementSha = text(entry.path("statement"), "sha256");
-        if (recipe == null || law == null || law.isBlank() || text(entry, "relation") == null ||
+        if (recipe == null || law == null || !SHA256.matcher(law).matches() || text(entry, "relation") == null ||
             text(entry, "status") == null || statementFile == null || statementSha == null) {
-            indexProblems.add(where + " is not a recipe with its law, relation, statement and status");
+            indexProblems.add(where + " is not a recipe with its law (a SHA-256 in lowercase hexadecimal), relation, " +
+                              "statement and status");
             return null;
         }
         if (!statementFile.equals(PREFIX + recipe + STATEMENT)) {
