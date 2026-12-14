@@ -19,7 +19,6 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,7 +31,6 @@ import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -40,16 +38,17 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Verifies the signatures Moderne publishes beside a released recipe JAR whose {@code META-INF/rewrite/proofs/index.json}
- * is of format 2.
+ * Verifies the signatures Moderne publishes for a released recipe JAR whose {@code META-INF/rewrite/proofs/index.json} is
+ * of format 2.
  * <p>
  * At release, Moderne fills in the subject of each unsigned statement the JAR carries with the released JAR's coordinate
- * and SHA-256, signs it in a DSSE envelope and publishes the envelopes beside the JAR as one file, {@code
- * <artifact>-<version>.jar.intoto.jsonl}: one envelope per line, one line per entry of the JAR's index, in its order. A
- * line verifies when its payload type is in-toto's, one of its signatures verifies under a key trusted on the day of the
- * check (ECDSA on P-256 with SHA-256, over the DSSE pre-authentication encoding of the payload), its one subject is the
- * released JAR, by coordinate and SHA-256, and its statement is the one the JAR carries at that position, except for
- * the subject. The blueprint inside the JAR must also be the one the statement records.
+ * and SHA-256, signs it in a DSSE envelope and publishes the envelopes as one file, {@code
+ * <artifact>-<version>.jar.intoto.jsonl}: one envelope per line, one line per entry of the JAR's index, in its order. The
+ * file is published beside the JAR, and CGP serves the current one, signed again whenever Moderne rotates its key, from
+ * its attestations path. A line verifies when its payload type is in-toto's, one of its signatures verifies under a
+ * trusted key (ECDSA on P-256 with SHA-256, over the DSSE pre-authentication encoding of the payload), its one subject
+ * is the released JAR, by coordinate and SHA-256, and its statement is the one the JAR carries at that position, except
+ * for the subject. The blueprint inside the JAR must also be the one the statement records.
  */
 final class ReleaseSignatures {
     static final String PAYLOAD_TYPE = "application/vnd.in-toto+json";
@@ -63,27 +62,19 @@ final class ReleaseSignatures {
     }
 
     /**
-     * A public key Moderne signs with, and the last day it is trusted, if it has one: during a rotation the old and the
-     * new key are both trusted until the old one's last day.
+     * A public key Moderne signs with. Trust is the list of keys and nothing else: a key that leaked is removed from the
+     * list outright, and a signature by it no longer verifies, whatever it signed and whenever. During a planned rotation
+     * Moderne signs with the old and the new key until CGP has signed every release again with the new one.
      *
-     * @param pem     the key as a PEM {@code PUBLIC KEY}, an X.509 SubjectPublicKeyInfo
-     * @param lastDay the last day, in UTC, on which a signature by this key is trusted; null for no last day
+     * @param pem the key as a PEM {@code PUBLIC KEY}, an X.509 SubjectPublicKeyInfo
      */
-    record TrustedKey(String pem, @Nullable LocalDate lastDay) implements Serializable {
+    record TrustedKey(String pem) implements Serializable {
 
         /**
-         * A key as the build configures it: its PEM, preceded by a line {@code Trusted-Through: yyyy-mm-dd} where it has
-         * a last day.
+         * A key as the build configures it, refused unless it is an EC public key in PEM.
          */
         static TrustedKey parse(String configured) {
-            String text = configured.strip();
-            LocalDate lastDay = null;
-            if (text.startsWith("Trusted-Through:")) {
-                int end = text.indexOf('\n');
-                lastDay = LocalDate.parse(text.substring("Trusted-Through:".length(), end < 0 ? text.length() : end).strip());
-                text = end < 0 ? "" : text.substring(end + 1);
-            }
-            TrustedKey key = new TrustedKey(text, lastDay);
+            TrustedKey key = new TrustedKey(configured.strip());
             key.publicKey();
             return key;
         }
@@ -104,18 +95,13 @@ final class ReleaseSignatures {
         String id() {
             return sha256(publicKey().getEncoded());
         }
-
-        boolean trustedOn(LocalDate day) {
-            return lastDay == null || !day.isAfter(lastDay);
-        }
     }
 
     /**
-     * What is wrong with the signatures of a released JAR, its coordinate {@code group:artifact:version}, given the
-     * bundle of envelopes published beside it. Empty when every line verifies.
+     * What is wrong with the signatures of a released JAR, its coordinate {@code group:artifact:version}, given a bundle
+     * of envelopes published for it. Empty when every line verifies.
      */
-    static List<String> verify(String coordinate, Path jar, Path bundle, List<TrustedKey> keys, LocalDate today)
-            throws IOException {
+    static List<String> verify(String coordinate, Path jar, Path bundle, List<TrustedKey> keys) throws IOException {
         List<String> problems = new ArrayList<>();
         List<JsonNode> statements = new ArrayList<>();
         List<byte[]> blueprints = new ArrayList<>();
@@ -153,8 +139,8 @@ final class ReleaseSignatures {
                 problems.add(where + " has a payload that is not base64");
                 continue;
             }
-            if (!signed(envelope, payload, keys, today)) {
-                problems.add(where + " has no signature that verifies under a key trusted on " + today);
+            if (!signed(envelope, payload, keys)) {
+                problems.add(where + " has no signature that verifies under a trusted key");
                 continue;
             }
             JsonNode signed = JSON.readTree(payload);
@@ -180,10 +166,10 @@ final class ReleaseSignatures {
     }
 
     /**
-     * Whether one of an envelope's signatures verifies under a key trusted on the day. A signature's keyid only chooses
-     * which keys to try first; a key is trusted only for being configured.
+     * Whether one of an envelope's signatures verifies under a trusted key. A signature's keyid is a hint and decides
+     * nothing; a key is trusted only for being configured.
      */
-    private static boolean signed(JsonNode envelope, byte[] payload, List<TrustedKey> keys, LocalDate today) {
+    private static boolean signed(JsonNode envelope, byte[] payload, List<TrustedKey> keys) {
         byte[] message = pae(PAYLOAD_TYPE, payload);
         for (JsonNode signature : envelope.path("signatures")) {
             byte[] sig;
@@ -193,7 +179,7 @@ final class ReleaseSignatures {
                 continue;
             }
             for (TrustedKey key : keys) {
-                if (key.trustedOn(today) && verifies(key.publicKey(), message, sig)) {
+                if (verifies(key.publicKey(), message, sig)) {
                     return true;
                 }
             }

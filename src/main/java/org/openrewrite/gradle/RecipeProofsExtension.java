@@ -23,59 +23,61 @@ import javax.inject.Inject;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.LocalDate;
 
 /**
- * The keys a build trusts to have signed the proofs of the released recipe JARs it reads, as
- * {@link RecipeProofsVerifyReleasesTask} checks them:
+ * The keys a build trusts to have signed the proofs of the released recipe JARs it reads, and where the current
+ * signatures are served, as {@link RecipeProofsVerifyReleasesTask} checks them:
  * <pre>
  * recipeProofs {
- *     trustedKey(file("moderne-2026.pem"))                 // a PEM public key, ECDSA on P-256
- *     trustedKey(file("moderne-2025.pem"), "2027-01-31")   // trusted through this day, during a rotation
+ *     trustedKey(file("moderne.pem"))     // a PEM public key, ECDSA on P-256; one call per trusted key
+ *     attestations = uri("https://artifacts.codegenomeproject.org/attestations/")
  *     requireSignatures = false
  * }
  * </pre>
- * No key is built in yet, so without one the task checks nothing. During a rotation Moderne signs each release with both
- * keys, and builds trust the old key until its last day.
+ * No key is built in yet, so without one the task checks nothing. Trust is the list of keys alone: a key that leaked is
+ * removed from it, and during a planned rotation Moderne signs with the old and the new key until CGP has signed every
+ * release again with the new one.
  */
 public abstract class RecipeProofsExtension {
+    /**
+     * Where CGP serves the current bundle of signatures of each release, in a Maven repository's layout. The path is
+     * still to be fixed with CGP; this default is the one proposed.
+     */
+    public static final URI DEFAULT_ATTESTATIONS = URI.create("https://artifacts.codegenomeproject.org/attestations/");
 
     @Inject
     protected abstract ProviderFactory getProviders();
 
     /**
-     * Each trusted key as its PEM, preceded by a line {@code Trusted-Through: yyyy-mm-dd} where it has a last day.
+     * Each trusted key as its PEM.
      */
     public abstract ListProperty<String> getTrustedKeys();
 
     /**
-     * Whether a released JAR that carries laws must have its signatures published beside it. Defaults to false: such a
-     * JAR without them is reported and passes.
+     * The base of the current bundles: {@code <base><group path>/<artifact>/<version>/<artifact>-<version>.jar.intoto.jsonl}.
+     * Checked before the bundle beside the JAR, which is the original and the fallback.
+     */
+    public abstract Property<URI> getAttestations();
+
+    /**
+     * Whether a released JAR that carries laws must have its signatures published. Defaults to false: such a JAR without
+     * them is reported and passes.
      */
     public abstract Property<Boolean> getRequireSignatures();
 
     /**
-     * Trusts the public key in a PEM file with no last day.
+     * Trusts the public key in a PEM file.
      */
     public void trustedKey(File pem) {
-        getTrustedKeys().add(getProviders().provider(() -> read(pem)));
-    }
-
-    /**
-     * Trusts the public key in a PEM file through a last day, {@code yyyy-mm-dd} in UTC.
-     */
-    public void trustedKey(File pem, String lastDay) {
-        LocalDate day = LocalDate.parse(lastDay);
-        getTrustedKeys().add(getProviders().provider(() -> "Trusted-Through: " + day + "\n" + read(pem)));
-    }
-
-    private static String read(File pem) {
-        try {
-            return Files.readString(pem.toPath(), StandardCharsets.US_ASCII);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        getTrustedKeys().add(getProviders().provider(() -> {
+            try {
+                return Files.readString(pem.toPath(), StandardCharsets.US_ASCII);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }));
     }
 }

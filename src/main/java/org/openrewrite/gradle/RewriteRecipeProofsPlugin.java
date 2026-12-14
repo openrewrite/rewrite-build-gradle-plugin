@@ -59,6 +59,8 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
 
         RecipeProofsExtension extension = project.getExtensions().create("recipeProofs", RecipeProofsExtension.class);
         extension.getRequireSignatures().convention(false);
+        extension.getAttestations().convention(RecipeProofsExtension.DEFAULT_ATTESTATIONS);
+        boolean offline = project.getGradle().getStartParameter().isOffline();
 
         project.getPlugins().withType(JavaPlugin.class, javaPlugin -> {
             project.getTasks().named(JavaBasePlugin.CHECK_TASK_NAME).configure(check -> check.dependsOn(recipeProofsValidate));
@@ -80,6 +82,8 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
                 task.getEnvelopes().set(envelopes.getIncoming().artifactView(view -> view.lenient(true))
                         .getArtifacts().getResolvedArtifacts());
                 task.getTrustedKeys().set(extension.getTrustedKeys());
+                task.getAttestations().set(extension.getAttestations());
+                task.getOffline().set(offline);
                 task.getRequireSignatures().set(extension.getRequireSignatures());
             });
             project.getTasks().named(JavaBasePlugin.CHECK_TASK_NAME).configure(check -> check.dependsOn(verifyReleases));

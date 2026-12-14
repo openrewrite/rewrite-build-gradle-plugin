@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -38,7 +37,6 @@ import static org.openrewrite.gradle.RecipeProofFixtures.MIGRATE_JAVA;
  */
 class ReleaseSignaturesTest {
     private static final String COORDINATE = "org.openrewrite.recipe:rewrite-migrate-java:3.87.0";
-    private static final LocalDate TODAY = LocalDate.of(2026, 12, 14);
     private static final ReleaseFixtures.TestKey MODERNE = new ReleaseFixtures.TestKey();
     private static final ReleaseFixtures.TestKey OTHER = new ReleaseFixtures.TestKey();
 
@@ -63,8 +61,8 @@ class ReleaseSignaturesTest {
     void refusesASignatureByAKeyThatIsNotTrusted() throws IOException {
         assertThat(verify(bundle(s -> {
         }, OTHER), trusted(MODERNE)))
-          .containsExactly("envelope 1 has no signature that verifies under a key trusted on 2026-12-14",
-            "envelope 2 has no signature that verifies under a key trusted on 2026-12-14");
+          .containsExactly("envelope 1 has no signature that verifies under a trusted key",
+            "envelope 2 has no signature that verifies under a trusted key");
     }
 
     @Test
@@ -131,28 +129,22 @@ class ReleaseSignaturesTest {
     }
 
     @Test
-    void trustsAKeyThroughItsLastDayAndNotAfter() throws IOException {
+    void aReleaseSignedWithBothKeysDuringARotationVerifiesUnderEither() throws IOException {
         Path bundle = bundle(s -> {
-        }, MODERNE);
-        String withLastDay = "Trusted-Through: 2026-12-14\n" + MODERNE.pem();
+        }, OTHER, MODERNE);
 
-        assertThat(verify(bundle, List.of(ReleaseSignatures.TrustedKey.parse(withLastDay)))).isEmpty();
-        assertThat(ReleaseSignatures.verify(COORDINATE, jar, bundle,
-          List.of(ReleaseSignatures.TrustedKey.parse(withLastDay)), TODAY.plusDays(1))).hasSize(2);
+        assertThat(verify(bundle, trusted(OTHER))).isEmpty();
+        assertThat(verify(bundle, trusted(MODERNE))).isEmpty();
     }
 
     @Test
-    void acceptsAReleaseSignedWithBothKeysDuringARotation() throws IOException {
-        // The old key's last day has passed; the release was signed with the old key and the new one
-        Path bundle = bundle(s -> {
-        }, OTHER, MODERNE);
-        List<ReleaseSignatures.TrustedKey> keys = List.of(
-          ReleaseSignatures.TrustedKey.parse("Trusted-Through: 2026-11-30\n" + OTHER.pem()),
-          ReleaseSignatures.TrustedKey.parse(MODERNE.pem()));
-
-        assertThat(verify(bundle, keys)).isEmpty();
+    void aKeyRemovedFromTheListNoLongerVerifiesWhatItSigned() throws IOException {
+        // The old key leaked and was removed; only the bundle CGP signed again with the new key verifies
+        Path original = bundle(s -> {
+        }, OTHER);
+        assertThat(verify(original, trusted(MODERNE))).hasSize(2);
         assertThat(verify(bundle(s -> {
-        }, OTHER), keys)).hasSize(2);
+        }, MODERNE), trusted(MODERNE))).isEmpty();
     }
 
     @Test
@@ -160,7 +152,6 @@ class ReleaseSignaturesTest {
         ReleaseSignatures.TrustedKey key = ReleaseSignatures.TrustedKey.parse(MODERNE.pem());
 
         assertThat(key.id()).isEqualTo(MODERNE.id()).hasSize(64);
-        assertThat(key.lastDay()).isNull();
         assertThatThrownBy(() -> ReleaseSignatures.TrustedKey.parse("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"))
           .isInstanceOf(IllegalArgumentException.class);
     }
@@ -172,7 +163,7 @@ class ReleaseSignaturesTest {
     }
 
     private List<String> verify(Path bundle, List<ReleaseSignatures.TrustedKey> keys) throws IOException {
-        return ReleaseSignatures.verify(COORDINATE, jar, bundle, keys, TODAY);
+        return ReleaseSignatures.verify(COORDINATE, jar, bundle, keys);
     }
 
     private Path bundle(Consumer<ObjectNode> edit, ReleaseFixtures.TestKey... keys) throws IOException {

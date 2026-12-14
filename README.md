@@ -260,22 +260,28 @@ Nothing is signed at a module's own build.
 
 When a module is released, Moderne fills in each statement's subject with the released JAR and its SHA-256, signs it
 in a DSSE envelope (ECDSA on P-256 with SHA-256) and publishes the envelopes beside the JAR as
-`<artifact>-<version>.jar.intoto.jsonl`, one line per law of the index. `recipeProofsVerifyReleases`, which `check`
-runs, checks them for every released JAR on the module's runtime classpath whose index is of format 2: each signature
-against the keys the build trusts, the subject against the JAR, and the signed statement and blueprint against the ones
-the JAR carries. No key is built in yet, so the task checks nothing until one is configured:
+`<artifact>-<version>.jar.intoto.jsonl`, one line per law of the index. CGP also serves the current bundle of each
+release from its attestations path, and signs it again whenever Moderne rotates its key. `recipeProofsVerifyReleases`,
+which `check` runs, checks every released JAR on the module's runtime classpath whose index is of format 2: the current
+bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or the build
+is offline). It checks each signature against the keys the build trusts, the subject against the JAR, and the signed
+statement and blueprint against the ones the JAR carries. No key is built in yet, so the task checks nothing until one
+is configured:
 
 ```groovy
 recipeProofs {
-    trustedKey(file('moderne-2026.pem'))                  // a PEM public key
-    trustedKey(file('moderne-2025.pem'), '2027-01-31')    // trusted through this day, during a rotation
-    requireSignatures = false                             // true fails on a JAR with laws and no signatures
+    trustedKey(file('moderne.pem'))    // a PEM public key; one call per trusted key
+    // where the current bundles are, in a Maven repository's layout (this default is the path proposed to CGP)
+    attestations = uri('https://artifacts.codegenomeproject.org/attestations/')
+    requireSignatures = false          // true fails on a JAR with laws and no signatures
 }
 ```
 
-A signature that does not verify fails the build. A released JAR with laws and no signatures beside it is reported, and
-fails the build only where `requireSignatures` is set. The format is described in rewrite-verification's
-`docs/conclusion-format.md`.
+Trust is the list of keys and nothing else. A key that leaked is removed from the list, and whatever it signed no longer
+verifies until CGP has signed it again. During a planned rotation Moderne signs with both keys until CGP has signed every
+release again, so builds can trust the new key before they drop the old one. A signature that does not verify fails the
+build. A released JAR with laws and no signatures is reported, and fails the build only where `requireSignatures` is
+set. The format is described in rewrite-verification's `docs/conclusion-format.md`.
 
 ## Publishing
 

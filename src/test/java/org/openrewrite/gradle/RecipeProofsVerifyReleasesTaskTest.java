@@ -16,6 +16,7 @@
 package org.openrewrite.gradle;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sun.net.httpserver.HttpServer;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testkit.runner.TaskOutcome;
@@ -25,8 +26,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import static java.util.Objects.requireNonNull;
@@ -105,8 +111,8 @@ class RecipeProofsVerifyReleasesTaskTest {
 
         assertThat(outcome(result)).isEqualTo(FAILED);
         assertThat(result.getOutput())
-          .contains("The signatures of " + COORDINATE + " do not verify:")
-          .contains("envelope 1 has no signature that verifies under a key trusted on ")
+          .contains("The signatures of " + COORDINATE + " do not verify, as the signatures published beside the JAR:")
+          .contains("envelope 1 has no signature that verifies under a trusted key")
           .contains("Do not rely on the proofs these releases carry, and tell Moderne");
     }
 
@@ -121,14 +127,129 @@ class RecipeProofsVerifyReleasesTaskTest {
     }
 
     @Test
-    void failsWhenTheTrustedKeyIsPastItsLastDay() throws Exception {
+    void checksTheCurrentSignaturesCgpServesFirst() throws Exception {
+        // The release was signed with a key since removed; CGP signed it again with the trusted one
+        publishSignatures(s -> {
+        }, OTHER);
+        serveCurrentSignatures(s -> {
+        }, MODERNE);
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().build();
+
+        assertThat(outcome(result)).isEqualTo(SUCCESS);
+        assertThat(result.getOutput()).contains(COORDINATE + ": the current signatures CGP serves verify")
+          .contains("1 released recipe JAR(s) carry proofs that Moderne signed");
+    }
+
+    @Test
+    void currentSignaturesThatDoNotVerifyFailEvenWhereTheOriginalOnesWould() throws Exception {
         publishSignatures(s -> {
         }, MODERNE);
-        buildFile("trustedKey(file('moderne.pem'), '2026-01-31')");
+        serveCurrentSignatures(s -> {
+        }, OTHER);
+        buildFile("trustedKey(file('moderne.pem'))");
 
         BuildResult result = verify().buildAndFail();
 
-        assertThat(result.getOutput()).contains("has no signature that verifies under a key trusted on ");
+        assertThat(result.getOutput())
+          .contains("The signatures of " + COORDINATE + " do not verify, as the current signatures CGP serves:");
+    }
+
+    @Test
+    void fallsBackToTheSignaturesBesideTheJarWhereCgpServesNone() throws Exception {
+        publishSignatures(s -> {
+        }, MODERNE);
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().build();
+
+        assertThat(result.getOutput()).contains(COORDINATE + ": the signatures published beside the JAR verify");
+    }
+
+    @Test
+    void fetchesTheCurrentSignaturesOverHttpAndFallsBackOnA404() throws Exception {
+        publishSignatures(s -> {
+        }, OTHER);
+        serveCurrentSignatures(s -> {
+        }, MODERNE);
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        server.createContext("/", exchange -> {
+            asked.add(exchange.getRequestURI().getPath());
+            Path file = projectDir.resolve("attestations").resolve(exchange.getRequestURI().getPath().substring("/cgp/".length()));
+            byte[] body = Files.exists(file) ? Files.readAllBytes(file) : new byte[0];
+            exchange.sendResponseHeaders(Files.exists(file) ? 200 : 404, body.length == 0 ? -1 : body.length);
+            if (body.length > 0) {
+                exchange.getResponseBody().write(body);
+            }
+            exchange.close();
+        });
+        server.start();
+        try {
+            // no trailing slash on the base: the path is still appended under it
+            buildFile("trustedKey(file('moderne.pem'))\n    attestations = uri('http://127.0.0.1:" +
+                      server.getAddress().getPort() + "/cgp')");
+
+            BuildResult served = verify().build();
+
+            assertThat(served.getOutput()).contains(COORDINATE + ": the current signatures CGP serves verify");
+            assertThat(asked).containsExactly("/cgp/org/example/recipe/recipes-lib/1.2.0/recipes-lib-1.2.0.jar.intoto.jsonl");
+
+            // CGP serves none: the original beside the JAR, signed with a key no longer trusted, fails
+            Files.delete(projectDir.resolve("attestations/org/example/recipe/recipes-lib/1.2.0/recipes-lib-1.2.0.jar.intoto.jsonl"));
+            BuildResult missing = verify().buildAndFail();
+
+            assertThat(missing.getOutput())
+              .contains("do not verify, as the signatures published beside the JAR:")
+              .doesNotContain("answered 404");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void fallsBackToTheSignaturesBesideTheJarWhereCgpCannotBeReached() throws Exception {
+        publishSignatures(s -> {
+        }, MODERNE);
+        int closed;
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            closed = socket.getLocalPort();
+        }
+        buildFile("trustedKey(file('moderne.pem'))\n    attestations = uri('http://127.0.0.1:" + closed + "/')");
+
+        BuildResult result = verify().build();
+
+        assertThat(result.getOutput())
+          .contains("cannot be read")
+          .contains("checking the signatures beside the JAR instead")
+          .contains(COORDINATE + ": the signatures published beside the JAR verify");
+    }
+
+    @Test
+    void anOfflineBuildReadsOnlyTheSignaturesBesideTheJar() throws Exception {
+        publishSignatures(s -> {
+        }, MODERNE);
+        serveCurrentSignatures(s -> {
+        }, OTHER);
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().withArguments("recipeProofsVerifyReleases", "--info", "--offline").build();
+
+        assertThat(result.getOutput()).contains(COORDINATE + ": the signatures published beside the JAR verify");
+    }
+
+    @Test
+    void aKeyRemovedFromTheListFailsAReleaseCgpHasNotSignedAgain() throws Exception {
+        publishSignatures(s -> {
+        }, OTHER);
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains("do not verify, as the signatures published beside the JAR:")
+          .contains("has no signature that verifies under a trusted key");
     }
 
     @Test
@@ -139,7 +260,7 @@ class RecipeProofsVerifyReleasesTaskTest {
 
         assertThat(outcome(result)).isEqualTo(SUCCESS);
         assertThat(result.getOutput())
-          .contains(COORDINATE + " carries laws, and no signatures were published beside it (recipes-lib-1.2.0.jar.intoto.jsonl)");
+          .contains(COORDINATE + " carries laws, and no signatures were published for it (recipes-lib-1.2.0.jar.intoto.jsonl)");
     }
 
     @Test
@@ -149,7 +270,7 @@ class RecipeProofsVerifyReleasesTaskTest {
         BuildResult result = verify().buildAndFail();
 
         assertThat(result.getOutput())
-          .contains(COORDINATE + " carries laws, and no signatures were published beside it");
+          .contains(COORDINATE + " carries laws, and no signatures were published for it");
     }
 
     @Test
@@ -195,6 +316,8 @@ class RecipeProofsVerifyReleasesTaskTest {
           }
 
           recipeProofs {
+              // the current signatures CGP would serve, from a directory of the test in its layout
+              attestations = uri('attestations/')
               %s
           }
           """.formatted(COORDINATE, recipeProofs);
@@ -205,6 +328,13 @@ class RecipeProofsVerifyReleasesTaskTest {
         Path jar = release.resolve("recipes-lib-1.2.0.jar");
         Files.writeString(release.resolve("recipes-lib-1.2.0.jar.intoto.jsonl"),
           ReleaseFixtures.bundle(STATIC_ANALYSIS, COORDINATE, jar, edit, keys));
+    }
+
+    private void serveCurrentSignatures(Consumer<ObjectNode> edit, ReleaseFixtures.TestKey... keys) throws IOException {
+        Path jar = release.resolve("recipes-lib-1.2.0.jar");
+        Path current = projectDir.resolve("attestations/org/example/recipe/recipes-lib/1.2.0/recipes-lib-1.2.0.jar.intoto.jsonl");
+        Files.createDirectories(current.getParent());
+        Files.writeString(current, ReleaseFixtures.bundle(STATIC_ANALYSIS, COORDINATE, jar, edit, keys));
     }
 
     private GradleRunner verify() {

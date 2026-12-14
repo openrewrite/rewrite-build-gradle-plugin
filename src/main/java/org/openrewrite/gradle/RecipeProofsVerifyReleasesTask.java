@@ -27,10 +27,17 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.work.DisableCachingByDefault;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -38,14 +45,16 @@ import java.util.Map;
 
 /**
  * Checks the signatures of the released recipe JARs a module's build reads: every JAR on its runtime class path whose
- * {@code META-INF/rewrite/proofs/index.json} is of format 2, with the bundle of DSSE envelopes Moderne publishes beside
- * it ({@code <artifact>-<version>.jar.intoto.jsonl}), against the keys {@link RecipeProofsExtension} trusts
+ * {@code META-INF/rewrite/proofs/index.json} is of format 2, against the keys {@link RecipeProofsExtension} trusts
  * ({@link ReleaseSignatures}).
  * <p>
- * Without a trusted key the task checks nothing. A bundle that does not verify fails the build. A JAR with laws and no
- * bundle is reported, and fails the build only where signatures are required.
+ * For each such JAR it checks the current bundle of DSSE envelopes first, which CGP serves from its attestations path
+ * ({@link RecipeProofsExtension#getAttestations()}) and signs again whenever Moderne rotates its key. Where CGP serves
+ * none, or cannot be reached, it checks the bundle published beside the JAR, the original, as the fallback. Without a
+ * trusted key the task checks nothing. A bundle that does not verify fails the build. A JAR with laws and no bundle is
+ * reported, and fails the build only where signatures are required.
  */
-@DisableCachingByDefault(because = "Checks signatures against the keys trusted on the day it runs")
+@DisableCachingByDefault(because = "Checks signatures against the keys trusted when it runs")
 public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
 
     /**
@@ -61,10 +70,22 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
     public abstract SetProperty<ResolvedArtifactResult> getEnvelopes();
 
     /**
-     * The trusted keys, each as {@link RecipeProofsExtension#getTrustedKeys()} gives it.
+     * The trusted keys, each as its PEM.
      */
     @Input
     public abstract ListProperty<String> getTrustedKeys();
+
+    /**
+     * The base of the current bundles CGP serves.
+     */
+    @Input
+    public abstract Property<URI> getAttestations();
+
+    /**
+     * Whether the build runs offline, in which case only the bundles beside the JARs are read.
+     */
+    @Input
+    public abstract Property<Boolean> getOffline();
 
     @Input
     public abstract Property<Boolean> getRequireSignatures();
@@ -90,11 +111,10 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
         for (String configured : getTrustedKeys().get()) {
             keys.add(ReleaseSignatures.TrustedKey.parse(configured));
         }
-        Map<ComponentIdentifier, ResolvedArtifactResult> bundles = new HashMap<>();
+        Map<ComponentIdentifier, ResolvedArtifactResult> beside = new HashMap<>();
         for (ResolvedArtifactResult envelope : getEnvelopes().get()) {
-            bundles.put(envelope.getId().getComponentIdentifier(), envelope);
+            beside.put(envelope.getId().getComponentIdentifier(), envelope);
         }
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
         List<String> problems = new ArrayList<>();
         int verified = 0;
         for (ResolvedArtifactResult jar : getRecipeJars().get()) {
@@ -103,11 +123,15 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
                 continue;
             }
             String coordinate = module.getGroup() + ":" + module.getModule() + ":" + module.getVersion();
-            ResolvedArtifactResult bundle = bundles.get(module);
+            String name = module.getModule() + "-" + module.getVersion() + "." + ReleaseSignatures.BUNDLE_EXTENSION;
+            Path bundle = current(module, name);
+            String from = "the current signatures CGP serves";
+            if (bundle == null && beside.containsKey(module)) {
+                bundle = beside.get(module).getFile().toPath();
+                from = "the signatures published beside the JAR";
+            }
             if (bundle == null) {
-                String missing = coordinate + " carries laws, and no signatures were published beside it (" +
-                                 module.getModule() + "-" + module.getVersion() + "." +
-                                 ReleaseSignatures.BUNDLE_EXTENSION + ")";
+                String missing = coordinate + " carries laws, and no signatures were published for it (" + name + ")";
                 if (getRequireSignatures().get()) {
                     problems.add(missing + ".");
                 } else {
@@ -115,12 +139,13 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
                 }
                 continue;
             }
-            List<String> wrong = ReleaseSignatures.verify(coordinate, jar.getFile().toPath(), bundle.getFile().toPath(),
-                    keys, today);
+            List<String> wrong = ReleaseSignatures.verify(coordinate, jar.getFile().toPath(), bundle, keys);
             if (wrong.isEmpty()) {
+                getLogger().info("{}: {} verify", coordinate, from);
                 verified++;
             } else {
-                problems.add("The signatures of " + coordinate + " do not verify:\n  - " + String.join("\n  - ", wrong));
+                problems.add("The signatures of " + coordinate + " do not verify, as " + from + ":\n  - " +
+                             String.join("\n  - ", wrong));
             }
         }
         if (!problems.isEmpty()) {
@@ -128,5 +153,51 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
                                       "releases carry, and tell Moderne, which signs recipe releases.");
         }
         getLogger().lifecycle("{} released recipe JAR(s) carry proofs that Moderne signed", verified);
+    }
+
+    /**
+     * The current bundle of a release, read from the attestations base into the task's temporary directory, or null
+     * where there is none or it cannot be read; then the bundle beside the JAR is checked instead.
+     */
+    private @Nullable Path current(ModuleComponentIdentifier module, String name) throws IOException {
+        if (getOffline().get()) {
+            return null;
+        }
+        URI base = getAttestations().get();
+        if (!base.toString().endsWith("/")) {
+            base = URI.create(base + "/");
+        }
+        URI uri = base.resolve(module.getGroup().replace('.', '/') + "/" + module.getModule() + "/" + module.getVersion() +
+                               "/" + name);
+        byte[] body;
+        try {
+            if ("file".equals(uri.getScheme())) {
+                body = Files.readAllBytes(Path.of(uri));
+            } else {
+                HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+                        .followRedirects(HttpClient.Redirect.NORMAL).build();
+                HttpResponse<byte[]> response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).GET()
+                        .build(), HttpResponse.BodyHandlers.ofByteArray());
+                if (response.statusCode() != 200) {
+                    if (response.statusCode() != 404) {
+                        getLogger().warn("{} answered {}; checking the signatures beside the JAR instead", uri,
+                                response.statusCode());
+                    }
+                    return null;
+                }
+                body = response.body();
+            }
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            getLogger().warn("{} cannot be read ({}); checking the signatures beside the JAR instead", uri, e.getMessage());
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        }
+        Path file = getTemporaryDir().toPath().resolve(name);
+        Files.write(file, body);
+        return file;
     }
 }
