@@ -17,6 +17,7 @@ package org.openrewrite.gradle;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,13 +35,15 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Real recipe proof conclusions, in {@code src/test/resources/recipe-proofs/}, and the published recipe JARs they
- * were made from.
+ * Real recipe laws with their evidence, in {@code src/test/resources/recipe-laws/}, and the published recipe JARs
+ * whose class files they pin.
  * <p>
- * Each fixture holds the conclusions of one recipe JAR as it would carry them, cut to the recipe and its pins: the
- * pins of the class files are the ones recorded when the conclusions were made, and the pins of the test sources are
- * the SHA-256 of each test at the commit the JAR was built from. The JARs themselves are resolved by this build and
- * read here as data; nothing in them is run.
+ * Each fixture holds the {@code META-INF/rewrite/proofs/} of one recipe module as rewrite-verification writes it: the
+ * index and, for each recipe, the unsigned in-toto statement of its law with the recipe's evidence. The pins of the
+ * class files are the ones recorded when the evidence was made, and the pins of the test sources are the SHA-256 of each
+ * test at the commit the JAR was built from. The tests read the law names, recipes and pins from these files, so the
+ * fixtures can be replaced by statements rewrite-verification writes again. The JARs themselves are resolved by this
+ * build and read here as data; nothing in them is run.
  */
 final class RecipeProofFixtures {
     static final String MIGRATE_JAVA = "rewrite-migrate-java-3.84.0";
@@ -51,31 +54,12 @@ final class RecipeProofFixtures {
     private RecipeProofFixtures() {
     }
 
-    static Path proofs(String fixture) {
-        return directory("recipe-proofs/", fixture);
-    }
-
     /**
-     * The same recipes' laws with their evidence, in the format whose index is of format 2, as rewrite-verification
-     * re-issued them on 14 December 2026 from the conclusions of format 1 (their pins are the same), and as
-     * rewrite-static-analysis 2.85.3 and rewrite-migrate-java 3.86.3 released them: each statement of
-     * {@code recipe-law/v1} with its blueprint.
+     * A fixture's {@code META-INF/rewrite/proofs/} directory.
      */
     static Path laws(String fixture) {
-        return laws(fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
-    }
-
-    /**
-     * The same laws in a format: format 2 ({@link #laws(String)}), or format 3, each statement of {@code recipe-law/v2}
-     * alone with its witnesses' code, as rewrite-verification wrote them again later on 14 December 2026.
-     */
-    static Path laws(String fixture, RecipeLaws.Format format) {
-        return directory(format.blueprints() ? "recipe-laws/" : "recipe-laws-format-3/", fixture);
-    }
-
-    private static Path directory(String root, String fixture) {
         URL index = RecipeProofFixtures.class.getClassLoader()
-                .getResource(root + fixture + "/META-INF/rewrite/proofs/index.json");
+                .getResource("recipe-laws/" + fixture + "/META-INF/rewrite/proofs/index.json");
         try {
             return Path.of(Objects.requireNonNull(index, fixture).toURI()).getParent();
         } catch (URISyntaxException e) {
@@ -84,20 +68,29 @@ final class RecipeProofFixtures {
     }
 
     /**
-     * The conclusions of a fixture, in the order its index lists them.
+     * The statements of a fixture, in the order its index lists them.
      */
-    static List<JsonNode> conclusions(String fixture) {
-        Path proofs = proofs(fixture);
-        List<JsonNode> conclusions = new ArrayList<>();
-        for (JsonNode entry : read(proofs.resolve("index.json")).get("conclusions")) {
-            String file = entry.get("file").asText();
-            conclusions.add(read(proofs.resolve(file.substring(file.lastIndexOf('/') + 1))));
+    static List<ObjectNode> statements(String fixture) {
+        Path laws = laws(fixture);
+        List<ObjectNode> statements = new ArrayList<>();
+        for (JsonNode entry : read(laws.resolve("index.json")).get("laws")) {
+            String file = entry.get("statement").get("file").asText();
+            statements.add((ObjectNode) read(laws.resolve(file.substring(file.lastIndexOf('/') + 1))));
         }
-        return conclusions;
+        return statements;
     }
 
     /**
-     * The published JAR a fixture's conclusions were made from.
+     * The recipe each statement of a fixture is about, in the order its index lists them.
+     */
+    static List<String> recipes(String fixture) {
+        return statements(fixture).stream()
+                .map(statement -> statement.get("predicate").get("evidence").get("recipe").asText())
+                .toList();
+    }
+
+    /**
+     * The published JAR a fixture's statements pin.
      */
     static Path jar(String fixture) {
         String fixtures = Objects.requireNonNull(System.getProperty("org.openrewrite.gradle.recipeProofFixtures"),

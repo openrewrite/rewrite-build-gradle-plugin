@@ -27,39 +27,41 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.gradle.testkit.runner.TaskOutcome.FAILED;
+import static org.gradle.testkit.runner.TaskOutcome.NO_SOURCE;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
-import static org.openrewrite.gradle.RecipeLaws.Format.LAWS;
-import static org.openrewrite.gradle.RecipeLaws.Format.LAWS_WITH_BLUEPRINTS;
 import static org.openrewrite.gradle.RecipeProofFixtures.MIGRATE_JAVA;
 import static org.openrewrite.gradle.RecipeProofFixtures.STATIC_ANALYSIS;
 
 /**
  * Builds recipe modules that carry the real class files of published recipes with the laws rewrite-verification
- * re-issued for them, in both formats that list laws: format 3, for each recipe an unsigned in-toto statement of
- * {@code recipe-law/v2} whose witnesses carry their tests' code, and format 2, which the first releases with laws carry,
- * for each recipe a statement of {@code recipe-law/v1} with a blueprint beside it. The recipes' own tests are not at
- * hand, so each pinned test source is a stand-in whose SHA-256 the statement is given, and the index is written again to
+ * issued for them: for each recipe an unsigned in-toto statement of {@code https://moderne.io/attestation/recipe-law}
+ * whose witnesses carry their tests' code, listed by an index without a format. The recipes' own tests are not at hand,
+ * so each pinned test source is a stand-in whose SHA-256 the statement is given, and the index is written again to
  * match.
  */
 class RecipeLawsValidateTest {
     private static final String RECIPE = "org.openrewrite.staticanalysis.EqualsAvoidsNull";
     private static final String STATEMENT = RECIPE + ".intoto.json";
-    private static final String BLUEPRINT = RECIPE + ".md";
+    private static final String PROOFS = "src/main/resources/META-INF/rewrite/proofs/";
     private static final String RECIPE_CLASS = "org/openrewrite/staticanalysis/EqualsAvoidsNull.class";
+    private static final String VISITOR_CLASS = "org/openrewrite/staticanalysis/EqualsAvoidsNull$1.class";
     private static final String RECIPE_TEST = "src/test/java/org/openrewrite/staticanalysis/EqualsAvoidsNullTest.java";
+    private static final String REGENERATE = "Maintainers at Moderne regenerate recipe proof conclusions: say on the " +
+                                             "pull request that this check failed, and one of them will push the " +
+                                             "regenerated files to it.";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @TempDir
@@ -69,7 +71,7 @@ class RecipeLawsValidateTest {
 
     @BeforeEach
     void setup() throws IOException {
-        proofs = projectDir.resolve("src/main/resources/META-INF/rewrite/proofs");
+        proofs = projectDir.resolve(PROOFS);
         Files.writeString(projectDir.resolve("settings.gradle"), "rootProject.name = 'recipes'");
         @Language("gradle")
         String buildFile = """
@@ -85,6 +87,8 @@ class RecipeLawsValidateTest {
               mavenCentral()
           }
 
+          // The class files of the recipes, taken from their published JAR, go into the JAR as compileJava would
+          // put them there
           jar {
               from('recipe-classes')
           }
@@ -93,41 +97,40 @@ class RecipeLawsValidateTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-      MIGRATE_JAVA + ", LAWS",
-      STATIC_ANALYSIS + ", LAWS",
-      MIGRATE_JAVA + ", LAWS_WITH_BLUEPRINTS",
-      STATIC_ANALYSIS + ", LAWS_WITH_BLUEPRINTS"
-    })
-    void passesWhenThePinsMatch(String fixture, RecipeLaws.Format format) throws Exception {
-        recipeModule(fixture, format);
+    @ValueSource(strings = {MIGRATE_JAVA, STATIC_ANALYSIS})
+    void passesWhenThePinsMatch(String fixture) throws Exception {
+        recipeModule(fixture);
 
         BuildResult result = validate().build();
 
         assertThat(outcome(result)).isEqualTo(SUCCESS);
-        assertThat(result.getOutput()).contains("recipe proof conclusion(s) match their recipes' classes and tests");
+        assertThat(result.getOutput()).contains(RecipeProofFixtures.statements(fixture).size() +
+                                                " recipe law(s) match their recipes' classes and tests");
     }
 
     @Test
-    void readsTheLawsOfFormat3WithoutBlueprints() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
+    void readsAStatementForEachRecipeAndAnIndexWithoutAFormat() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
 
         try (Stream<Path> files = Files.list(proofs)) {
             assertThat(files.map(f -> f.getFileName().toString()).sorted().toList())
               .containsExactly("index.json", STATEMENT);
         }
-        assertThat(RecipeProofFixtures.read(proofs.resolve("index.json")).get("format").asInt()).isEqualTo(3);
-        assertThat(RecipeProofFixtures.read(proofs.resolve(STATEMENT)).get("predicateType").asText())
-          .isEqualTo("https://moderne.io/attestation/recipe-law/v2");
+        JsonNode index = RecipeProofFixtures.read(RecipeProofFixtures.laws(STATIC_ANALYSIS).resolve("index.json"));
+        assertThat(index.fieldNames()).toIterable().containsExactlyInAnyOrder("package", "version", "laws");
+        for (JsonNode entry : index.get("laws")) {
+            assertThat(entry.fieldNames()).toIterable()
+              .containsExactlyInAnyOrder("recipe", "law", "relation", "statement", "status");
+        }
+        assertThat(RecipeProofFixtures.statements(STATIC_ANALYSIS)).allSatisfy(statement ->
+          assertThat(statement.get("predicateType").asText()).isEqualTo("https://moderne.io/attestation/recipe-law"));
         assertThat(outcome(validate().build())).isEqualTo(SUCCESS);
     }
 
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsWhenAClassChanges(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
-        Path classFile = projectDir.resolve("recipe-classes").resolve(RECIPE_CLASS);
-        Files.write(classFile, ClassFileBytes.withOneStringLiteralChanged(Files.readAllBytes(classFile)));
+    @Test
+    void failsWhenAClassChanges() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        changeClass(RECIPE_CLASS, ClassFileBytes::withOneStringLiteralChanged);
 
         BuildResult result = validate().buildAndFail();
 
@@ -135,142 +138,39 @@ class RecipeLawsValidateTest {
         assertThat(result.getOutput())
           .contains("The proof conclusion of " + RECIPE + " no longer matches the recipe:")
           .contains(RECIPE_CLASS + " changed: its pin was 3a6d913313cba32eda5b91afa7ff61fcda021777f2a1c654f58e220de7e045c1 and is now ")
-          .contains("The statement of the law and its evidence in src/main/resources/META-INF/rewrite/proofs/" + STATEMENT +
-                    " must be regenerated.")
-          .contains("Maintainers at Moderne regenerate recipe proof conclusions");
-    }
-
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsWhenATestChanges(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
-        Files.writeString(projectDir.resolve(RECIPE_TEST), "// edited\n");
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains(RECIPE_TEST + " changed: its SHA-256 was ")
-          .contains("Maintainers at Moderne regenerate recipe proof conclusions");
+          .contains("The statement of the law and its evidence in " + PROOFS + STATEMENT + " must be regenerated.")
+          .contains(REGENERATE)
+          .doesNotContain(VISITOR_CLASS + " changed")
+          .doesNotContain(RECIPE_TEST + " changed");
     }
 
     @Test
-    void failsWhenTheBlueprintIsEditedByHand() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS_WITH_BLUEPRINTS);
-        Path blueprint = proofs.resolve(BLUEPRINT);
-        Files.writeString(blueprint, Files.readString(blueprint).replace("Fact 1.", "Fact one."));
-        reindex();
+    void failsWhenATestChanges() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Path test = projectDir.resolve(RECIPE_TEST);
+        byte[] source = Files.readAllBytes(test);
+        source[source.length - 2] ^= 0x01;
+        Files.write(test, source);
 
         BuildResult result = validate().buildAndFail();
 
         assertThat(outcome(result)).isEqualTo(FAILED);
         assertThat(result.getOutput())
-          .contains("src/main/resources/META-INF/rewrite/proofs/" + STATEMENT + " records the SHA-256 of its blueprint as ")
-          .contains("the blueprint was edited, or not written with its statement")
-          .contains("Maintainers at Moderne regenerate recipe proof conclusions");
+          .contains("The proof conclusion of " + RECIPE + " no longer matches the recipe:")
+          .contains(RECIPE_TEST + " changed: its SHA-256 was ")
+          .contains("The statement of the law and its evidence in " + PROOFS + STATEMENT + " must be regenerated.")
+          .contains(REGENERATE)
+          .doesNotContain(".class changed");
     }
 
     @Test
-    void failsWhenTheIndexDoesNotMatchTheBlueprint() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS_WITH_BLUEPRINTS);
-        Path blueprint = proofs.resolve(BLUEPRINT);
-        Files.writeString(blueprint, Files.readString(blueprint) + "\n");
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains("src/main/resources/META-INF/rewrite/proofs/index.json does not match the files beside it:")
-          .contains("it records the SHA-256 of META-INF/rewrite/proofs/" + BLUEPRINT + " as ")
-          .contains("The files must be regenerated together.");
-    }
-
-    @Test
-    void failsWhenAnIndexOfFormat2ListsNoBlueprint() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS_WITH_BLUEPRINTS);
-        editIndex(entry -> entry.remove("blueprint"));
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains("laws[0] is not a recipe with its law, statement and blueprint, as an index of format 2 lists one")
-          .contains("it does not list META-INF/rewrite/proofs/" + BLUEPRINT);
-    }
-
-    @Test
-    void failsWhenABlueprintIsLeftBesideALawOfFormat3() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
-        Files.copy(RecipeProofFixtures.laws(STATIC_ANALYSIS).resolve(BLUEPRINT), proofs.resolve(BLUEPRINT));
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains("META-INF/rewrite/proofs/" + BLUEPRINT + " is a blueprint beside an index of format 3, which has none");
-    }
-
-    @Test
-    void failsWhenAnIndexOfFormat3NamesABlueprint() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
-        editIndex(entry -> entry.putObject("blueprint").put("file", "META-INF/rewrite/proofs/" + BLUEPRINT)
-          .put("sha256", "0".repeat(64)));
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains("laws[0] names a blueprint, which an index of format 3 does not have");
-    }
-
-    @Test
-    void failsWhenAStatementOfFormat3NamesABlueprint() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
-        editStatement(statement -> ((ObjectNode) statement.get("predicate")).putObject("blueprint")
-          .put("name", "META-INF/rewrite/proofs/" + BLUEPRINT).put("sha256", "0".repeat(64)));
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains(STATEMENT + " names a blueprint, which a statement of https://moderne.io/attestation/recipe-law/v2 " +
-                    "does not have");
-    }
-
-    @Test
-    void failsWhenAWitnessOfFormat3HasNoCode() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
-        editStatement(statement -> {
-            ArrayNode witnesses = (ArrayNode) statement.get("predicate").get("evidence").get("witnesses");
-            ((ObjectNode) witnesses.get(0)).remove("before");
-            ((ObjectNode) witnesses.get(2)).putArray("after");
-        });
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains(STATEMENT + " has no source files at predicate.evidence.witnesses[0].before")
-          .contains("has no source files at predicate.evidence.witnesses[2].after")
-          .contains("each witness carries its test's code before and after the edit");
-    }
-
-    @Test
-    void failsWhenAnIndexOfFormat3ListsAStatementOfTheFirstVersion() throws Exception {
-        recipeModule(STATIC_ANALYSIS, LAWS);
-        ObjectNode first = (ObjectNode) RecipeProofFixtures.read(RecipeProofFixtures.laws(STATIC_ANALYSIS).resolve(STATEMENT));
-        first.set("predicate", ((ObjectNode) first.get("predicate")).without("blueprint"));
-        first.set("subject", RecipeProofFixtures.read(proofs.resolve(STATEMENT)).get("subject"));
-        JSON.writerWithDefaultPrettyPrinter().writeValue(proofs.resolve(STATEMENT).toFile(), first);
-        reindex();
-
-        BuildResult result = validate().buildAndFail();
-
-        assertThat(result.getOutput())
-          .contains(STATEMENT + " has the predicate type \"https://moderne.io/attestation/recipe-law/v1\", but an index " +
-                    "of format 3 lists statements of https://moderne.io/attestation/recipe-law/v2");
-    }
-
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void ignoresTheCrlfLineEndingsOfACheckout(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
+    void ignoresTheCrlfLineEndingsOfACheckout() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        // As a checkout with core.autocrlf=true writes the files that are text
+        crlf(projectDir.resolve(RECIPE_TEST));
         try (Stream<Path> files = Files.list(proofs)) {
             for (Path file : files.toList()) {
-                Files.writeString(file, Files.readString(file).replace("\n", "\r\n"));
+                crlf(file);
             }
         }
 
@@ -279,10 +179,171 @@ class RecipeLawsValidateTest {
         assertThat(outcome(result)).isEqualTo(SUCCESS);
     }
 
+    @Test
+    void failsWhenATestWithCrlfLineEndingsChanges() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Path test = projectDir.resolve(RECIPE_TEST);
+        Files.writeString(test, Files.readString(test).replace("\n", "\r\n").replace("as committed", "as Committed"));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(RECIPE_TEST + " changed: its SHA-256 was ")
+          .contains("The statement of the law and its evidence in " + PROOFS + STATEMENT + " must be regenerated.");
+    }
+
+    @Test
+    void ignoresAChangedLineNumber() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        changeClass(RECIPE_CLASS, ClassFileBytes::withOneLineNumberChanged);
+
+        BuildResult result = validate().build();
+
+        assertThat(outcome(result)).isEqualTo(SUCCESS);
+    }
+
+    @Test
+    void refusesAClassWithAnAttributeAsmDoesNotKnow() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        changeClass(VISITOR_CLASS, classFile -> ClassFileBytes.withClassAttribute(classFile, "NotAnAsmAttribute", new byte[]{1, 2, 3}));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(VISITOR_CLASS + " cannot be pinned with org.ow2.asm:asm:9.9.1: it has a NotAnAsmAttribute attribute, which ASM does not know");
+    }
+
+    @Test
+    void skipsAModuleWithoutProofs() throws Exception {
+        BuildResult result = validate().build();
+
+        assertThat(outcome(result)).isEqualTo(NO_SOURCE);
+    }
+
+    @Test
+    void runsAsPartOfCheck() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+
+        BuildResult result = GradleRunner.create()
+          .withProjectDir(projectDir.toFile())
+          .withArguments("check", "--dry-run")
+          .withPluginClasspath()
+          .withDebug(true)
+          .build();
+
+        assertThat(result.getOutput()).contains(":recipeProofsValidate SKIPPED");
+    }
+
+    @Test
+    void failsWhenThePinWasMadeWithAnotherAsmRelease() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        editStatement(statement -> pin(statement).put("asm", "org.ow2.asm:asm:9.10.0"));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains("pins " + RECIPE + " with org.ow2.asm:asm:9.10.0, ClassReader parsing options 0 and ClassWriter flags 0")
+          .contains("but this plugin pins with org.ow2.asm:asm:9.9.1, ClassReader parsing options 0 and ClassWriter flags 0, " +
+                    "removing LineNumberTable, LocalVariableTable, LocalVariableTypeTable, SourceFile, SourceDebugExtension. " +
+                    "The statement of the law and its evidence must be regenerated.");
+    }
+
+    @Test
+    void failsWhenThePinDoesNotRecordHowItWasMade() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        editStatement(statement -> pin(statement).remove("parsingOptions"));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(STATEMENT + " does not record how its pin was made: predicate.evidence.pins.plugin has no parsingOptions.");
+    }
+
+    @Test
+    void failsOnAStatementThatIsNotJson() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Files.writeString(proofs.resolve(STATEMENT), "{\"_type\": ");
+        reindex();
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput()).contains(PROOFS + STATEMENT + " is not valid JSON: ");
+    }
+
+    @Test
+    void failsWhenTheIndexDoesNotMatchTheStatements() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        // The statement written again in other whitespace, without its index
+        Files.writeString(proofs.resolve(STATEMENT), JSON.writeValueAsString(JSON.readTree(proofs.resolve(STATEMENT).toFile())));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(PROOFS + "index.json does not match the files beside it:")
+          .contains("it records the SHA-256 of META-INF/rewrite/proofs/" + STATEMENT + " as ")
+          .contains("The files must be regenerated together.")
+          .contains(REGENERATE);
+    }
+
+    @Test
+    void failsWhenTheIndexIsMissing() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Files.delete(proofs.resolve("index.json"));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains(PROOFS + "index.json is missing. It lists every statement beside it, and must be regenerated with them.");
+    }
+
     @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsWhenTheStatementIsBoundToADigest(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
+    @ValueSource(ints = {1, 2, 3})
+    void failsOnAnIndexWithAFormatAsEarlierRecipeProofsHave(int format) throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Path index = proofs.resolve("index.json");
+        ObjectNode earlier = JSON.createObjectNode().put("format", format);
+        earlier.setAll((ObjectNode) RecipeProofFixtures.read(index));
+        JSON.writerWithDefaultPrettyPrinter().writeValue(index.toFile(), earlier);
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(PROOFS + "index.json has a format field, as the recipe proofs of earlier releases do. This plugin " +
+                    "reads only recipe laws: an index.json without a format that lists, for each recipe, an in-toto " +
+                    "statement <recipe>.intoto.json of the predicate type https://moderne.io/attestation/recipe-law. " +
+                    "The files in " + PROOFS.substring(0, PROOFS.length() - 1) + " must be regenerated.")
+          .contains(REGENERATE)
+          .doesNotContain("does not match the files beside it");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+      "https://moderne.io/attestation/recipe-law/v2",
+      "https://moderne.io/attestation/recipe-law/v1",
+      "https://example.org/other/v1"
+    })
+    void failsOnAnotherPredicateType(String predicateType) throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        editStatement(statement -> statement.put("predicateType", predicateType));
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput())
+          .contains(STATEMENT + " has the predicate type \"" + predicateType + "\", but the statement of a law has the " +
+                    "predicate type https://moderne.io/attestation/recipe-law.");
+    }
+
+    @Test
+    void failsWhenTheStatementIsBoundToADigest() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
         editStatement(statement -> ((ObjectNode) statement.get("subject").get(0).get("digest"))
           .put("sha256", "0".repeat(64)));
 
@@ -292,49 +353,83 @@ class RecipeLawsValidateTest {
           .contains(STATEMENT + " is not unsigned and unbound: its subject must be the module alone, with an empty digest");
     }
 
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsOnAnotherPredicateType(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
-        editStatement(statement -> statement.put("predicateType", "https://example.org/other/v1"));
+    @Test
+    void failsWhenAStatementNamesABlueprint() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        editStatement(statement -> ((ObjectNode) statement.get("predicate")).putObject("blueprint")
+          .put("name", "META-INF/rewrite/proofs/" + RECIPE + ".md").put("sha256", "0".repeat(64)));
 
         BuildResult result = validate().buildAndFail();
 
         assertThat(result.getOutput())
-          .contains(STATEMENT + " has the predicate type \"https://example.org/other/v1\", but an index of format " +
-                    format.number + " lists statements of " + format.predicateType);
+          .contains(STATEMENT + " names a blueprint, which the statement of a law does not have");
     }
 
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsWhenAConclusionOfFormat1IsLeftBeside(RecipeLaws.Format format) throws Exception {
-        recipeModule(STATIC_ANALYSIS, format);
-        Files.copy(RecipeProofFixtures.proofs(STATIC_ANALYSIS).resolve(RECIPE + ".json"), proofs.resolve(RECIPE + ".json"));
+    @Test
+    void failsWhenAnIndexEntryNamesABlueprint() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        editIndexEntry(entry -> entry.putObject("blueprint").put("file", "META-INF/rewrite/proofs/" + RECIPE + ".md")
+          .put("sha256", "0".repeat(64)));
 
         BuildResult result = validate().buildAndFail();
 
         assertThat(result.getOutput())
-          .contains("META-INF/rewrite/proofs/" + RECIPE + ".json is a conclusion of format 1 beside an index of format " +
-                    format.number);
+          .contains("laws[0] has blueprint, which an entry does not have: it has exactly recipe, law, relation, " +
+                    "statement (file and sha256) and status");
     }
 
-    @ParameterizedTest
-    @EnumSource(RecipeLaws.Format.class)
-    void failsWhenTheIndexDoesNotListALaw(RecipeLaws.Format format) throws Exception {
-        recipeModule(MIGRATE_JAVA, format);
+    @Test
+    void failsWhenABlueprintIsLeftBeside() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Files.writeString(proofs.resolve(RECIPE + ".md"), "# The law of EqualsAvoidsNull\n");
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains("META-INF/rewrite/proofs/" + RECIPE + ".md is a blueprint, which a law does not have");
+    }
+
+    @Test
+    void failsWhenAWitnessHasNoCode() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        int last = RecipeProofFixtures.statements(STATIC_ANALYSIS).get(0)
+          .get("predicate").get("evidence").get("witnesses").size() - 1;
+        editStatement(statement -> {
+            ArrayNode witnesses = (ArrayNode) statement.get("predicate").get("evidence").get("witnesses");
+            ((ObjectNode) witnesses.get(0)).remove("before");
+            ((ObjectNode) witnesses.get(last)).putArray("after");
+        });
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains(STATEMENT + " has no source files at predicate.evidence.witnesses[0].before")
+          .contains("has no source files at predicate.evidence.witnesses[" + last + "].after")
+          .contains("each witness carries its test's code before and after the edit");
+    }
+
+    @Test
+    void failsWhenAConclusionIsLeftBeside() throws Exception {
+        recipeModule(STATIC_ANALYSIS);
+        Files.writeString(proofs.resolve(RECIPE + ".json"), "{\"format\": 1, \"kind\": \"recipe\"}\n");
+
+        BuildResult result = validate().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains("META-INF/rewrite/proofs/" + RECIPE + ".json is not a statement of a law");
+    }
+
+    @Test
+    void failsWhenTheIndexDoesNotListALaw() throws Exception {
+        recipeModule(MIGRATE_JAVA);
         Path index = proofs.resolve("index.json");
         ObjectNode root = (ObjectNode) JSON.readTree(index.toFile());
-        ((ArrayNode) root.get("laws")).remove(0);
+        JsonNode removed = ((ArrayNode) root.get("laws")).remove(0);
         JSON.writerWithDefaultPrettyPrinter().writeValue(index.toFile(), root);
 
         BuildResult result = validate().buildAndFail();
 
-        assertThat(result.getOutput())
-          .contains("it does not list META-INF/rewrite/proofs/org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty.intoto.json");
-        if (format.blueprints()) {
-            assertThat(result.getOutput())
-              .contains("it does not list META-INF/rewrite/proofs/org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty.md");
-        }
+        assertThat(result.getOutput()).contains("it does not list " + removed.get("statement").get("file").asText());
     }
 
     private GradleRunner validate() {
@@ -350,13 +445,12 @@ class RecipeLawsValidateTest {
     }
 
     /**
-     * Copies a fixture's laws in a format into the module, with the class files they pin and a stand-in for each pinned
-     * test source.
+     * Copies a fixture's laws into the module, with the class files they pin and a stand-in for each pinned test source.
      */
-    private void recipeModule(String fixture, RecipeLaws.Format format) throws IOException {
+    private void recipeModule(String fixture) throws IOException {
         Path jar = RecipeProofFixtures.jar(fixture);
         Files.createDirectories(proofs);
-        try (Stream<Path> files = Files.list(RecipeProofFixtures.laws(fixture, format))) {
+        try (Stream<Path> files = Files.list(RecipeProofFixtures.laws(fixture))) {
             for (Path file : files.toList()) {
                 Files.copy(file, proofs.resolve(file.getFileName().toString()));
             }
@@ -370,13 +464,19 @@ class RecipeLawsValidateTest {
             }
             for (JsonNode pinned : pin(statement).get("tests")) {
                 String path = pinned.get("path").asText();
-                byte[] standIn = ("// Stands in for " + path + "\n").getBytes(StandardCharsets.UTF_8);
+                byte[] standIn = ("// Stands in for " + path + "\n// as committed, with LF line endings\n")
+                  .getBytes(StandardCharsets.UTF_8);
                 write(projectDir.resolve(path), standIn);
                 ((ObjectNode) pinned).put("sha256", ProofPin.sha256(standIn));
             }
             JSON.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), statement);
         }
         reindex();
+    }
+
+    private void changeClass(String path, UnaryOperator<byte[]> change) throws IOException {
+        Path classFile = projectDir.resolve("recipe-classes").resolve(path);
+        Files.write(classFile, change.apply(Files.readAllBytes(classFile)));
     }
 
     private void editStatement(Consumer<ObjectNode> edit) throws IOException {
@@ -387,7 +487,7 @@ class RecipeLawsValidateTest {
         reindex();
     }
 
-    private void editIndex(Consumer<ObjectNode> edit) throws IOException {
+    private void editIndexEntry(Consumer<ObjectNode> edit) throws IOException {
         Path index = proofs.resolve("index.json");
         ObjectNode root = (ObjectNode) RecipeProofFixtures.read(index);
         edit.accept((ObjectNode) root.get("laws").get(0));
@@ -395,25 +495,25 @@ class RecipeLawsValidateTest {
     }
 
     /**
-     * Records the SHA-256 of each statement and each blueprint the index names, as the writer of the laws does.
+     * Records the SHA-256 of each statement the index names, as the writer of the laws does.
      */
     private void reindex() throws IOException {
         Path index = proofs.resolve("index.json");
         JsonNode root = RecipeProofFixtures.read(index);
         for (JsonNode entry : root.get("laws")) {
-            for (String kind : new String[]{"statement", "blueprint"}) {
-                if (entry.has(kind)) {
-                    ObjectNode file = (ObjectNode) entry.get(kind);
-                    Path path = proofs.resolve(Path.of(file.get("file").asText()).getFileName().toString());
-                    file.put("sha256", ProofPin.textSha256(Files.readAllBytes(path)));
-                }
-            }
+            ObjectNode file = (ObjectNode) entry.get("statement");
+            Path path = proofs.resolve(Path.of(file.get("file").asText()).getFileName().toString());
+            file.put("sha256", ProofPin.textSha256(Files.readAllBytes(path)));
         }
         JSON.writerWithDefaultPrettyPrinter().writeValue(index.toFile(), root);
     }
 
     private static ObjectNode pin(JsonNode statement) {
         return (ObjectNode) statement.get("predicate").get("evidence").get("pins").get("plugin");
+    }
+
+    private static void crlf(Path file) throws IOException {
+        Files.writeString(file, Files.readString(file).replace("\n", "\r\n"));
     }
 
     private static void write(Path file, byte[] bytes) throws IOException {

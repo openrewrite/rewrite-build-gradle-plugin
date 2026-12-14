@@ -24,6 +24,8 @@ import org.intellij.lang.annotations.Language;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -84,31 +86,40 @@ class RecipeProofsVerifyReleasesTaskTest {
     }
 
     @Test
-    void verifiesTheSignaturesOfAReleaseWhoseLawsAreOfFormat3() throws Exception {
-        Path jar = ReleaseFixtures.recipeJar(release.resolve("recipes-lib-1.2.0.jar"), STATIC_ANALYSIS, RecipeLaws.Format.LAWS);
-        Files.writeString(release.resolve("recipes-lib-1.2.0.jar.intoto.jsonl"),
-          ReleaseFixtures.bundle(STATIC_ANALYSIS, RecipeLaws.Format.LAWS, COORDINATE, jar, s -> {
-          }, MODERNE));
-        buildFile("trustedKey(file('moderne.pem'))");
-
-        BuildResult result = verify().build();
-
-        assertThat(outcome(result)).isEqualTo(SUCCESS);
-        assertThat(result.getOutput()).contains("1 released recipe JAR(s) carry proofs that Moderne signed");
-    }
-
-    @Test
-    void failsWhenAReleaseOfFormat3SignedAnotherStatement() throws Exception {
-        Path jar = ReleaseFixtures.recipeJar(release.resolve("recipes-lib-1.2.0.jar"), STATIC_ANALYSIS, RecipeLaws.Format.LAWS);
-        Files.writeString(release.resolve("recipes-lib-1.2.0.jar.intoto.jsonl"),
-          ReleaseFixtures.bundle(STATIC_ANALYSIS, RecipeLaws.Format.LAWS, COORDINATE, jar,
-            s -> s.put("predicateType", "https://moderne.io/attestation/recipe-law/v1"), MODERNE));
+    void failsWhenAReleaseSignedAStatementOfAVersionedPredicateType() throws Exception {
+        publishSignatures(s -> s.put("predicateType", "https://moderne.io/attestation/recipe-law/v2"), MODERNE);
         buildFile("trustedKey(file('moderne.pem'))");
 
         BuildResult result = verify().buildAndFail();
 
         assertThat(outcome(result)).isEqualTo(FAILED);
-        assertThat(result.getOutput()).contains("envelope 1 signs another statement than the JAR carries");
+        assertThat(result.getOutput())
+          .contains("envelope 1 signs another statement than the JAR carries")
+          .contains("envelope 1 signs a statement of the predicate type \"https://moderne.io/attestation/recipe-law/v2\", " +
+                    "not https://moderne.io/attestation/recipe-law");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    void skipsAReleaseWhoseIndexHasAFormat(int format) throws Exception {
+        // A release made before the laws took their present shape, with signatures that would not verify beside it and
+        // at CGP: they are not read, and a build that requires signatures does not fail for want of them either
+        ReleaseFixtures.earlierRecipeJar(release.resolve("recipes-lib-1.2.0.jar"), STATIC_ANALYSIS, format);
+        publishSignatures(s -> {
+        }, OTHER);
+        serveCurrentSignatures(s -> {
+        }, OTHER);
+        buildFile("trustedKey(file('moderne.pem'))\n    requireSignatures = true");
+
+        BuildResult result = verify().build();
+
+        assertThat(outcome(result)).isEqualTo(SUCCESS);
+        assertThat(result.getOutput())
+          .contains(COORDINATE + " carries recipe proofs of an earlier shape (its index.json has a format field), " +
+                    "whose signatures this plugin does not check")
+          .contains("0 released recipe JAR(s) carry proofs that Moderne signed")
+          .doesNotContain("do not verify")
+          .doesNotContain("no signatures were published");
     }
 
     @Test

@@ -39,7 +39,7 @@ import java.util.zip.ZipFile;
 
 /**
  * Verifies the signatures Moderne publishes for a released recipe JAR whose {@code META-INF/rewrite/proofs/index.json}
- * lists laws, in format 3 or in format 2 ({@link RecipeLaws.Format}).
+ * lists laws ({@link RecipeLaws}).
  * <p>
  * At release, Moderne fills in the subject of each unsigned statement the JAR carries with the released JAR's coordinate
  * and SHA-256, signs it in a DSSE envelope and publishes the envelopes as one file, {@code
@@ -48,8 +48,10 @@ import java.util.zip.ZipFile;
  * its attestations path. A line verifies when its payload type is in-toto's, one of its signatures verifies under a
  * trusted key (ECDSA on P-256 with SHA-256, over the DSSE pre-authentication encoding of the payload), its one subject
  * is the released JAR, by coordinate and SHA-256, and its statement is the one the JAR carries at that position, except
- * for the subject, of the predicate type its index's format lists. In a JAR of format 2 the blueprint inside the JAR must
- * also be the one the statement records; a JAR of format 3 has no blueprint.
+ * for the subject, of the predicate type {@value RecipeLaws#PREDICATE_TYPE}.
+ * <p>
+ * A JAR whose index has a {@code format} field carries recipe proofs of an earlier shape, whose signatures are not
+ * verified ({@link Carried#EARLIER_PROOFS}).
  */
 final class ReleaseSignatures {
     static final String PAYLOAD_TYPE = "application/vnd.in-toto+json";
@@ -60,6 +62,25 @@ final class ReleaseSignatures {
             .build();
 
     private ReleaseSignatures() {
+    }
+
+    /**
+     * What a JAR carries under {@code META-INF/rewrite/proofs/}, as its {@code index.json} says.
+     */
+    enum Carried {
+        /**
+         * No index, or one that is not JSON or lists no laws.
+         */
+        NOTHING,
+        /**
+         * An index with a {@code format} field: recipe proofs of an earlier shape, released before the laws took their
+         * present one. Their signatures are not verified, and they never fail a build that reads the JAR.
+         */
+        EARLIER_PROOFS,
+        /**
+         * An index that lists laws, whose signatures are verified.
+         */
+        LAWS
     }
 
     /**
@@ -105,20 +126,14 @@ final class ReleaseSignatures {
     static List<String> verify(String coordinate, Path jar, Path bundle, List<TrustedKey> keys) throws IOException {
         List<String> problems = new ArrayList<>();
         List<JsonNode> statements = new ArrayList<>();
-        List<byte[]> blueprints = new ArrayList<>();
-        RecipeLaws.Format format;
         try (ZipFile zip = new ZipFile(jar.toFile())) {
-            JsonNode index = JSON.readTree(read(zip, RecipeLaws.PREFIX + RecipeProofsValidateTask.INDEX));
-            format = RecipeLaws.Format.of(index);
-            if (format == null) {
-                problems.add("the JAR's index lists no laws in a format this plugin reads");
+            JsonNode index = JSON.readTree(read(zip, RecipeLaws.PREFIX + RecipeLaws.INDEX));
+            if (!RecipeLaws.listsLaws(index)) {
+                problems.add("the JAR's index lists no laws");
                 return problems;
             }
             for (JsonNode entry : index.path("laws")) {
                 statements.add(JSON.readTree(read(zip, entry.path("statement").path("file").asText())));
-                if (format.blueprints()) {
-                    blueprints.add(read(zip, entry.path("blueprint").path("file").asText()));
-                }
             }
         }
         String jarSha256 = sha256(Files.readAllBytes(jar));
@@ -161,16 +176,13 @@ final class ReleaseSignatures {
             }
             if (!carried.path("_type").equals(signed.path("_type")) ||
                 !carried.path("predicateType").equals(signed.path("predicateType")) ||
-                !carried.path("predicate").equals(signed.path("predicate")) ||
-                !format.predicateType.equals(signed.path("predicateType").asText())) {
+                !carried.path("predicate").equals(signed.path("predicate"))) {
                 problems.add(where + " signs another statement than the JAR carries for " +
                              carried.path("predicate").path("evidence").path("recipe").asText());
             }
-            if (format.blueprints()) {
-                String blueprint = ProofPin.textSha256(blueprints.get(i));
-                if (!blueprint.equals(signed.path("predicate").path("blueprint").path("sha256").asText())) {
-                    problems.add(where + " records another blueprint than the JAR carries (its SHA-256 is " + blueprint + ")");
-                }
+            if (!RecipeLaws.PREDICATE_TYPE.equals(signed.path("predicateType").asText())) {
+                problems.add(where + " signs a statement of the predicate type " + signed.path("predicateType") +
+                             ", not " + RecipeLaws.PREDICATE_TYPE);
             }
         }
         return problems;
@@ -223,20 +235,29 @@ final class ReleaseSignatures {
     }
 
     /**
-     * Whether a JAR carries laws, in an index of format 2 or 3.
+     * What a JAR carries under {@code META-INF/rewrite/proofs/}.
      */
-    static boolean carriesLaws(Path jar) {
+    static Carried carried(Path jar) {
         try (ZipFile zip = new ZipFile(jar.toFile())) {
-            ZipEntry entry = zip.getEntry(RecipeLaws.PREFIX + RecipeProofsValidateTask.INDEX);
+            ZipEntry entry = zip.getEntry(RecipeLaws.PREFIX + RecipeLaws.INDEX);
             if (entry == null) {
-                return false;
+                return Carried.NOTHING;
             }
             try (InputStream in = zip.getInputStream(entry)) {
-                return RecipeLaws.Format.of(JSON.readTree(in)) != null;
+                JsonNode index = JSON.readTree(in);
+                return RecipeLaws.isEarlierShape(index) ? Carried.EARLIER_PROOFS :
+                        RecipeLaws.listsLaws(index) ? Carried.LAWS : Carried.NOTHING;
             }
         } catch (IOException e) {
-            return false;
+            return Carried.NOTHING;
         }
+    }
+
+    /**
+     * Whether a JAR carries laws, whose signatures are verified.
+     */
+    static boolean carriesLaws(Path jar) {
+        return carried(jar) == Carried.LAWS;
     }
 
     private static byte[] read(ZipFile zip, String name) throws IOException {
