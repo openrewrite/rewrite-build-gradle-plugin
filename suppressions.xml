@@ -55,4 +55,24 @@
         <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-stdlib(-jdk[78])?@.*$</packageUrl>
         <cve>CVE-2020-29582</cve>
     </suppress>
+    <suppress until="2027-01-01Z">
+        <notes><![CDATA[
+            file name: stupid-table-plugin-1.1.3.jar: jquery.js, underscore.js
+            sev: MEDIUM (jquery: CVE-2015-9251, CVE-2019-11358, CVE-2020-11023),
+            HIGH (underscore: CVE-2021-23358, CVE-2026-27601)
+            reason: Not reachable. jquery 1.9.1 and underscore 1.5.2 are test fixtures under
+            tests/ in the org.webjars.npm:stupid-table-plugin:1.1.3 webjar.
+            org.owasp:dependency-check-core 13.1.0 (2026-12-13) added that webjar as a runtime
+            dependency, and it reaches this plugin's runtimeClasspath through
+            org.owasp:dependency-check-gradle. ReportGenerator inlines only
+            stupid-table-plugin's stupidtable.min.js, and jquery from the separate
+            org.webjars.npm:jquery:3.7.1 webjar (dist/jquery.min.js), into the HTML report.
+            Nothing loads the files under tests/. stupid-table-plugin 1.1.3 is the newest webjar,
+            so there is no upgrade.
+            Scoped by file path to that webjar version's tests/ folder.
+            Added: 2026-12-14
+        ]]></notes>
+        <filePath regex="true">.*/stupid-table-plugin-1\.1\.3\.jar/META-INF/resources/webjars/stupid-table-plugin/1\.1\.3/tests/[^/]+\.js$</filePath>
+        <vulnerabilityName regex="true">.*</vulnerabilityName>
+    </suppress>
 </suppressions>
