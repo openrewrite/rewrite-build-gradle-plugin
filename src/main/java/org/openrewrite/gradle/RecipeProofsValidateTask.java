@@ -74,12 +74,14 @@ import java.util.zip.ZipFile;
  * milliseconds, and the test sources are named only in the conclusions it reads. Without a
  * {@code META-INF/rewrite/proofs/} directory the task is {@code NO-SOURCE}.
  * <p>
- * A directory whose {@code index.json} is of format 2 holds, for each recipe, the law its edits are instances of with
- * the recipe's evidence for it: a Markdown blueprint {@code <recipe>.md} and an unsigned in-toto statement
- * {@code <recipe>.intoto.json} (see {@link RecipeLaws}). The task then checks the same pins, which the statement carries
- * at {@code predicate.evidence.pins.plugin}, and also that each blueprint is the one its statement records, so that a
- * blueprint edited by hand fails the build. Nothing is signed at a module's own build: Moderne signs the statement when
- * the module is released, and {@link RecipeProofsVerifyReleasesTask} checks the signatures of released recipe JARs.
+ * A directory whose {@code index.json} is of format 3 holds, for each recipe, the law its edits are instances of with
+ * the recipe's evidence for it: an unsigned in-toto statement {@code <recipe>.intoto.json}, whose witnesses carry their
+ * tests' code (see {@link RecipeLaws}). The task then checks the same pins, which the statement carries at
+ * {@code predicate.evidence.pins.plugin}, and that the statement has the shape its format requires. A directory whose
+ * index is of format 2, as the first releases with laws carry it, also holds a Markdown blueprint {@code <recipe>.md}
+ * beside each statement, and the task checks that each blueprint is the one its statement records, so that a blueprint
+ * edited by hand fails the build. Nothing is signed at a module's own build: Moderne signs the statement when the module
+ * is released, and {@link RecipeProofsVerifyReleasesTask} checks the signatures of released recipe JARs.
  */
 @DisableCachingByDefault(because = "Hashes a few files, and the test sources it reads are named only in the conclusions")
 public abstract class RecipeProofsValidateTask extends DefaultTask {
@@ -181,8 +183,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
     }
 
     /**
-     * Each law's pins, by its statement's file name, once the directory, its index of format 2, each statement and each
-     * blueprint are found to be what {@link RecipeLaws} requires.
+     * Each law's pins, by its statement's file name, once the directory, its index of format 2 or 3, each statement and
+     * each blueprint of format 2 are found to be what {@link RecipeLaws} requires.
      */
     private static Map<String, Conclusion> readLaws(Path proofs, Path projectDirectory, List<String> problems)
             throws IOException {
@@ -352,7 +354,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
     }
 
     /**
-     * A conclusion of format 1, or the statement of a law of format 2, as far as its pin goes.
+     * A conclusion of format 1, or the statement of a law of format 2 or 3, as far as its pin goes.
      *
      * @param noun what the file is, for the message that says it must be regenerated
      */
@@ -374,7 +376,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         }
 
         /**
-         * The pin of a law's statement of format 2, at {@code pinPath} in it.
+         * The pin of a law's statement, at {@code pinPath} in it.
          */
         static Conclusion ofPin(Path file, String sha256, String recipe, JsonNode pin, String pinPath) throws Malformed {
             if (!pin.isObject()) {

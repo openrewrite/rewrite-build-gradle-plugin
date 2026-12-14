@@ -26,14 +26,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.openrewrite.gradle.RecipeProofFixtures.MIGRATE_JAVA;
 
 /**
- * The signatures of a released recipe JAR whose laws are in the format whose index is of format 2, made with test keys
- * as Moderne's release makes them with its own.
+ * The signatures of a released recipe JAR whose laws are in the format whose index is of format 2, as the first releases
+ * with laws carry them, or of format 3, made with test keys as Moderne's release makes them with its own.
  */
 class ReleaseSignaturesTest {
     private static final String COORDINATE = "org.openrewrite.recipe:rewrite-migrate-java:3.87.0";
@@ -148,6 +151,64 @@ class ReleaseSignaturesTest {
     }
 
     @Test
+    void verifiesTheSignaturesOfAReleaseOfFormat3() throws IOException {
+        Path third = ReleaseFixtures.recipeJar(dir.resolve("third/rewrite-migrate-java-3.88.0.jar"), MIGRATE_JAVA,
+          RecipeLaws.Format.LAWS);
+        assertThat(ReleaseSignatures.carriesLaws(third)).isTrue();
+        try (ZipFile zip = new ZipFile(third.toFile())) {
+            assertThat(zip.stream().map(ZipEntry::getName).filter(n -> n.endsWith(".md"))).isEmpty();
+        }
+
+        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS, s -> {
+        }, MODERNE), trusted(MODERNE))).isEmpty();
+        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS, s -> {
+        }, OTHER), trusted(MODERNE))).hasSize(2)
+          .allSatisfy(p -> assertThat(p).contains("has no signature that verifies"));
+        // the release signed statements whose first witness has no code before the edit
+        assertThat(ReleaseSignatures.verify(COORDINATE, third, bundle(third, RecipeLaws.Format.LAWS,
+          s -> ((ObjectNode) s.get("predicate").get("evidence").get("witnesses").get(0)).putArray("before"), MODERNE),
+          trusted(MODERNE)))
+          .containsExactly("envelope 1 signs another statement than the JAR carries for " +
+                           "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty",
+            "envelope 2 signs another statement than the JAR carries for " +
+            "org.openrewrite.java.migrate.util.ListFirstAndLast");
+    }
+
+    @Test
+    void refusesAReleaseOfFormat3WhoseStatementsAreOfTheFirstVersion() throws IOException {
+        // A JAR whose index is of format 3 and whose statements are those of format 2, signed as it carries them
+        Path mixed = dir.resolve("mixed/rewrite-migrate-java-3.88.0.jar");
+        Files.createDirectories(mixed.getParent());
+        Path third = RecipeProofFixtures.laws(MIGRATE_JAVA, RecipeLaws.Format.LAWS);
+        Path first = RecipeProofFixtures.laws(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(mixed))) {
+            for (String name : List.of("index.json", "org.openrewrite.java.migrate.guava.NoGuavaStringsIsNullOrEmpty.intoto.json",
+              "org.openrewrite.java.migrate.util.ListFirstAndLast.intoto.json")) {
+                zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + name));
+                zip.write(Files.readAllBytes((name.equals("index.json") ? third : first).resolve(name)));
+                zip.closeEntry();
+            }
+        }
+        Path bundle = dir.resolve("mixed/rewrite-migrate-java-3.88.0.jar.intoto.jsonl");
+        Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS, COORDINATE,
+          mixed, s -> {
+          }, MODERNE));
+
+        assertThat(ReleaseSignatures.verify(COORDINATE, mixed, bundle, trusted(MODERNE))).hasSize(2)
+          .allSatisfy(p -> assertThat(p).contains("signs another statement than the JAR carries"));
+    }
+
+    @Test
+    void aReleaseOfFormat2StillVerifiesWithItsBlueprints() throws IOException {
+        assertThat(RecipeProofFixtures.read(RecipeProofFixtures.laws(MIGRATE_JAVA).resolve("index.json")).get("format").asInt())
+          .isEqualTo(2);
+        assertThat(ReleaseFixtures.statements(MIGRATE_JAVA, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS))
+          .allSatisfy(s -> assertThat(s.get("predicateType").asText()).isEqualTo("https://moderne.io/attestation/recipe-law/v1"));
+        assertThat(verify(bundle(s -> {
+        }, MODERNE), trusted(MODERNE))).isEmpty();
+    }
+
+    @Test
     void identifiesAKeyByTheSha256OfItsSubjectPublicKeyInfo() {
         ReleaseSignatures.TrustedKey key = ReleaseSignatures.TrustedKey.parse(MODERNE.pem());
 
@@ -169,6 +230,13 @@ class ReleaseSignaturesTest {
     private Path bundle(Consumer<ObjectNode> edit, ReleaseFixtures.TestKey... keys) throws IOException {
         Path bundle = dir.resolve("rewrite-migrate-java-3.87.0.jar.intoto.jsonl");
         Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, COORDINATE, jar, edit, keys));
+        return bundle;
+    }
+
+    private Path bundle(Path jar, RecipeLaws.Format format, Consumer<ObjectNode> edit, ReleaseFixtures.TestKey... keys)
+            throws IOException {
+        Path bundle = jar.resolveSibling(jar.getFileName() + ".intoto.jsonl");
+        Files.writeString(bundle, ReleaseFixtures.bundle(MIGRATE_JAVA, format, COORDINATE, jar, edit, keys));
         return bundle;
     }
 

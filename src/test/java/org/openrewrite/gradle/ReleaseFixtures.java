@@ -92,12 +92,21 @@ final class ReleaseFixtures {
     }
 
     /**
-     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/} and a class.
+     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/}, in format 2, and
+     * a class.
      */
     static Path recipeJar(Path file, String fixture) throws IOException {
+        return recipeJar(file, fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
+    }
+
+    /**
+     * A recipe JAR as a release ships it: the laws of a fixture under {@code META-INF/rewrite/proofs/}, in a format, and
+     * a class.
+     */
+    static Path recipeJar(Path file, String fixture, RecipeLaws.Format format) throws IOException {
         Files.createDirectories(file.getParent());
         try (OutputStream out = Files.newOutputStream(file); ZipOutputStream zip = new ZipOutputStream(out);
-             Stream<Path> laws = Files.list(RecipeProofFixtures.laws(fixture))) {
+             Stream<Path> laws = Files.list(RecipeProofFixtures.laws(fixture, format))) {
             for (Path law : laws.sorted().toList()) {
                 zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + law.getFileName()));
                 zip.write(Files.readAllBytes(law));
@@ -111,11 +120,11 @@ final class ReleaseFixtures {
     }
 
     /**
-     * The statements a fixture's JAR carries, in the order of its index.
+     * The statements a fixture's JAR carries in a format, in the order of its index.
      */
-    static List<ObjectNode> statements(String fixture) {
+    static List<ObjectNode> statements(String fixture, RecipeLaws.Format format) {
         List<ObjectNode> statements = new ArrayList<>();
-        Path laws = RecipeProofFixtures.laws(fixture);
+        Path laws = RecipeProofFixtures.laws(fixture, format);
         for (JsonNode entry : RecipeProofFixtures.read(laws.resolve("index.json")).get("laws")) {
             String file = entry.get("statement").get("file").asText();
             statements.add((ObjectNode) RecipeProofFixtures.read(laws.resolve(file.substring(file.lastIndexOf('/') + 1))));
@@ -124,14 +133,22 @@ final class ReleaseFixtures {
     }
 
     /**
-     * The bundle the release publishes beside a JAR: each statement with its subject filled in with the JAR, signed by
-     * each key, one envelope a line. {@code edit} may change a statement after its subject is filled in.
+     * The bundle the release publishes beside a JAR of format 2: each statement with its subject filled in with the JAR,
+     * signed by each key, one envelope a line. {@code edit} may change a statement after its subject is filled in.
      */
     static String bundle(String fixture, String coordinate, Path jar, Consumer<ObjectNode> edit, TestKey... keys)
             throws IOException {
+        return bundle(fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS, coordinate, jar, edit, keys);
+    }
+
+    /**
+     * The bundle the release publishes beside a JAR of a format.
+     */
+    static String bundle(String fixture, RecipeLaws.Format format, String coordinate, Path jar, Consumer<ObjectNode> edit,
+                         TestKey... keys) throws IOException {
         String sha256 = ProofPin.sha256(Files.readAllBytes(jar));
         StringBuilder lines = new StringBuilder();
-        for (ObjectNode statement : statements(fixture)) {
+        for (ObjectNode statement : statements(fixture, format)) {
             ArrayNode subject = statement.putArray("subject");
             subject.addObject().put("name", coordinate).putObject("digest").put("sha256", sha256);
             edit.accept(statement);

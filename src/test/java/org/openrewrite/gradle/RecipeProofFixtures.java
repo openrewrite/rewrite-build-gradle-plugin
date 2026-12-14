@@ -57,10 +57,20 @@ final class RecipeProofFixtures {
 
     /**
      * The same recipes' laws with their evidence, in the format whose index is of format 2, as rewrite-verification
-     * re-issued them on 14 December 2026 from the conclusions of format 1 (their pins are the same).
+     * re-issued them on 14 December 2026 from the conclusions of format 1 (their pins are the same), and as
+     * rewrite-static-analysis 2.85.3 and rewrite-migrate-java 3.86.3 released them: each statement of
+     * {@code recipe-law/v1} with its blueprint.
      */
     static Path laws(String fixture) {
-        return directory("recipe-laws/", fixture);
+        return laws(fixture, RecipeLaws.Format.LAWS_WITH_BLUEPRINTS);
+    }
+
+    /**
+     * The same laws in a format: format 2 ({@link #laws(String)}), or format 3, each statement of {@code recipe-law/v2}
+     * alone with its witnesses' code, as rewrite-verification wrote them again later on 14 December 2026.
+     */
+    static Path laws(String fixture, RecipeLaws.Format format) {
+        return directory(format.blueprints() ? "recipe-laws/" : "recipe-laws-format-3/", fixture);
     }
 
     private static Path directory(String root, String fixture) {

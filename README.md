@@ -249,23 +249,31 @@ the build's classpath. A module without `META-INF/rewrite/proofs/` skips the tas
 
 ### Laws with their evidence, and their signatures
 
-Where `index.json` is of format 2, each recipe ships instead the law its edits are instances of, with the recipe's
-evidence for it, as two files that rewrite-verification generates: a Markdown blueprint `<recipe>.md` for a person and
-an unsigned in-toto statement `<recipe>.intoto.json` (predicate type `https://moderne.io/attestation/recipe-law/v1`).
-The statement carries the same pin at `predicate.evidence.pins.plugin`, which `recipeProofsValidate` checks as above,
-and records the blueprint's SHA-256 at `predicate.blueprint`, so a blueprint edited by hand fails the build too. The
-index lists every blueprint and statement with its SHA-256, and a conclusion of format 1 left beside them fails the
-build: a directory holds the files of one format. The statement's subject names the module with an empty digest.
-Nothing is signed at a module's own build.
+Where `index.json` is of format 3, each recipe ships instead the law its edits are instances of, with the recipe's
+evidence for it, as one file that rewrite-verification generates: an unsigned in-toto statement `<recipe>.intoto.json`
+(predicate type `https://moderne.io/attestation/recipe-law/v2`), whose witnesses carry their tests' source files before
+and after the recipe's edit. CGP renders the page a person reads from the signed statement. The statement carries the
+same pin at `predicate.evidence.pins.plugin`, which `recipeProofsValidate` checks as above, and the task checks that it
+names no blueprint and that each witness has its code. The index lists every statement with its SHA-256; a conclusion of
+format 1 or a blueprint left beside them fails the build: a directory holds the files of one format. The statement's
+subject names the module with an empty digest. Nothing is signed at a module's own build.
+
+Where `index.json` is of format 2, as rewrite-static-analysis 2.85.3 and 2.86.0 and rewrite-migrate-java 3.86.3 and
+3.87.0 carry it, each statement is of `https://moderne.io/attestation/recipe-law/v1` and has a Markdown blueprint
+`<recipe>.md` beside it. The statement records the blueprint's SHA-256 at `predicate.blueprint`, so a blueprint edited
+by hand fails the build too, and the index lists every blueprint and statement with its SHA-256. The plugin keeps
+reading this format. A module moves to format 3 by committing the files rewrite-verification regenerates and deleting
+its blueprints; plugin releases before this one do not read format 3, so the module needs this release or a later one.
 
 When a module is released, Moderne fills in each statement's subject with the released JAR and its SHA-256, signs it
 in a DSSE envelope (ECDSA on P-256 with SHA-256) and publishes the envelopes beside the JAR as
 `<artifact>-<version>.jar.intoto.jsonl`, one line per law of the index. CGP also serves the current bundle of each
 release from its attestations path, and signs it again whenever Moderne rotates its key. `recipeProofsVerifyReleases`,
-which `check` runs, checks every released JAR on the module's runtime classpath whose index is of format 2: the current
-bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or the build
-is offline). It checks each signature against the keys the build trusts, the subject against the JAR, and the signed
-statement and blueprint against the ones the JAR carries.
+which `check` runs, checks every released JAR on the module's runtime classpath whose index is of format 2 or 3: the
+current bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or
+the build is offline). It checks each signature against the keys the build trusts, the subject against the JAR, the
+signed statement against the one the JAR carries and its predicate type against the index's format, and, for format 2,
+the blueprint inside the JAR against the one the statement records.
 
 Moderne's public keys are built into the plugin (`moderne-recipe-law-keys.pem`; today one key, AWS KMS
 `alias/codegenome-recipe-laws-1`, keyid `54a3ba15689bfb9f7225157854df660e81a61e2fdbf2decfc7a912d386b96756`), so the task

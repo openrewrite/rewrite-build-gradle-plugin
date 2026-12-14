@@ -84,6 +84,34 @@ class RecipeProofsVerifyReleasesTaskTest {
     }
 
     @Test
+    void verifiesTheSignaturesOfAReleaseWhoseLawsAreOfFormat3() throws Exception {
+        Path jar = ReleaseFixtures.recipeJar(release.resolve("recipes-lib-1.2.0.jar"), STATIC_ANALYSIS, RecipeLaws.Format.LAWS);
+        Files.writeString(release.resolve("recipes-lib-1.2.0.jar.intoto.jsonl"),
+          ReleaseFixtures.bundle(STATIC_ANALYSIS, RecipeLaws.Format.LAWS, COORDINATE, jar, s -> {
+          }, MODERNE));
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().build();
+
+        assertThat(outcome(result)).isEqualTo(SUCCESS);
+        assertThat(result.getOutput()).contains("1 released recipe JAR(s) carry proofs that Moderne signed");
+    }
+
+    @Test
+    void failsWhenAReleaseOfFormat3SignedAnotherStatement() throws Exception {
+        Path jar = ReleaseFixtures.recipeJar(release.resolve("recipes-lib-1.2.0.jar"), STATIC_ANALYSIS, RecipeLaws.Format.LAWS);
+        Files.writeString(release.resolve("recipes-lib-1.2.0.jar.intoto.jsonl"),
+          ReleaseFixtures.bundle(STATIC_ANALYSIS, RecipeLaws.Format.LAWS, COORDINATE, jar,
+            s -> s.put("predicateType", "https://moderne.io/attestation/recipe-law/v1"), MODERNE));
+        buildFile("trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().buildAndFail();
+
+        assertThat(outcome(result)).isEqualTo(FAILED);
+        assertThat(result.getOutput()).contains("envelope 1 signs another statement than the JAR carries");
+    }
+
+    @Test
     void verifiesWithTheConfigurationCache() throws Exception {
         publishSignatures(s -> {
         }, MODERNE);
