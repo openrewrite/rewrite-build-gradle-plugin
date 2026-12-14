@@ -274,15 +274,57 @@ class RecipeProofsVerifyReleasesTaskTest {
     }
 
     @Test
-    void checksNothingWithoutATrustedKey() throws Exception {
+    void trustsModernesBuiltInKeyOutOfTheBox() throws Exception {
+        // Nothing configured: Moderne's key built into the plugin is trusted, and the test key that signed this is not
+        publishSignatures(s -> {
+        }, MODERNE);
+        buildFile("");
+
+        BuildResult result = verify().buildAndFail();
+
+        assertThat(result.getOutput())
+          .contains("Trusting 1 key(s): [" + ModerneKeysTest.RECIPE_LAWS_1 + "]")
+          .contains("has no signature that verifies under a trusted key");
+    }
+
+    @Test
+    void aKeyTheBuildAddsIsTrustedBesideModernes() throws Exception {
+        // ListProperty.add would drop a convention: Moderne's key must survive a trustedKey call
+        publishSignatures(s -> {
+        }, MODERNE);
+        buildFile("trustedKey(file('moderne.pem'))\n    trustedKeys.add(file('other.pem').text)");
+        Files.writeString(projectDir.resolve("other.pem"), OTHER.pem());
+
+        BuildResult result = verify().build();
+
+        assertThat(result.getOutput())
+          .contains("Trusting 3 key(s): [" + ModerneKeysTest.RECIPE_LAWS_1 + ", " + MODERNE.id() + ", " + OTHER.id() + "]")
+          .contains(COORDINATE + ": the signatures published beside the JAR verify");
+    }
+
+    @Test
+    void trustsOnlyTheKeysTheBuildNamesWhenModernesAreTurnedOff() throws Exception {
+        publishSignatures(s -> {
+        }, MODERNE);
+        buildFile("trustModerneKeys = false\n    trustedKey(file('moderne.pem'))");
+
+        BuildResult result = verify().build();
+
+        assertThat(result.getOutput())
+          .contains("Trusting 1 key(s): [" + MODERNE.id() + "]")
+          .doesNotContain(ModerneKeysTest.RECIPE_LAWS_1);
+    }
+
+    @Test
+    void checksNothingWhenNoKeyIsTrusted() throws Exception {
         publishSignatures(s -> {
         }, OTHER);
-        buildFile("");
+        buildFile("trustModerneKeys = false");
 
         BuildResult result = verify().build();
 
         assertThat(outcome(result)).isEqualTo(SUCCESS);
-        assertThat(result.getOutput()).contains("No Moderne public key is configured");
+        assertThat(result.getOutput()).contains("No key is trusted (recipeProofs.trustModerneKeys is false");
     }
 
     @Test

@@ -38,7 +38,8 @@ import java.util.Set;
  * Checks, as part of {@code check}, that the recipe proofs committed under
  * {@code src/main/resources/META-INF/rewrite/proofs/} still match the recipes they are about (see
  * {@link RecipeProofsValidateTask}), and that the released recipe JARs the module reads carry proofs Moderne signed,
- * against the keys {@code recipeProofs} trusts (see {@link RecipeProofsVerifyReleasesTask}).
+ * against Moderne's keys built into the plugin and any others {@code recipeProofs} trusts (see
+ * {@link RecipeProofsVerifyReleasesTask}).
  */
 public class RewriteRecipeProofsPlugin implements Plugin<Project> {
     static final String ENVELOPES = "recipeProofEnvelopes";
@@ -59,6 +60,7 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
 
         RecipeProofsExtension extension = project.getExtensions().create("recipeProofs", RecipeProofsExtension.class);
         extension.getRequireSignatures().convention(false);
+        extension.getTrustModerneKeys().convention(true);
         extension.getAttestations().convention(RecipeProofsExtension.DEFAULT_ATTESTATIONS);
         boolean offline = project.getGradle().getStartParameter().isOffline();
 
@@ -70,18 +72,21 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
             DependencyHandler dependencies = project.getDependencies();
             // The bundle of envelopes beside each released JAR that carries laws, looked for only where a key is trusted,
             // so that a build that checks nothing asks its repositories for nothing
+            Provider<Boolean> checks = extension.getTrustModerneKeys().zip(extension.getTrustedKeys(),
+                    (moderne, added) -> moderne || !added.isEmpty());
             Configuration envelopes = project.getConfigurations().create(ENVELOPES, c -> {
                 c.setCanBeConsumed(false);
                 c.setTransitive(false);
-                c.getDependencies().addAllLater(project.provider(() -> extension.getTrustedKeys().get().isEmpty() ?
-                        List.of() : bundlesOf(jars.get(), dependencies)));
+                c.getDependencies().addAllLater(project.provider(() -> checks.get() ?
+                        bundlesOf(jars.get(), dependencies) : List.of()));
             });
             TaskProvider<RecipeProofsVerifyReleasesTask> verifyReleases = project.getTasks().register("recipeProofsVerifyReleases", RecipeProofsVerifyReleasesTask.class, task -> {
-                task.getRecipeJars().set(project.provider(() -> extension.getTrustedKeys().get().isEmpty() ?
-                        Set.<ResolvedArtifactResult>of() : jars.get()));
+                task.getRecipeJars().set(project.provider(() -> checks.get() ?
+                        jars.get() : Set.<ResolvedArtifactResult>of()));
                 task.getEnvelopes().set(envelopes.getIncoming().artifactView(view -> view.lenient(true))
                         .getArtifacts().getResolvedArtifacts());
                 task.getTrustedKeys().set(extension.getTrustedKeys());
+                task.getTrustModerneKeys().set(extension.getTrustModerneKeys());
                 task.getAttestations().set(extension.getAttestations());
                 task.getOffline().set(offline);
                 task.getRequireSignatures().set(extension.getRequireSignatures());

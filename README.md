@@ -265,21 +265,28 @@ release from its attestations path, and signs it again whenever Moderne rotates 
 which `check` runs, checks every released JAR on the module's runtime classpath whose index is of format 2: the current
 bundle first, and the bundle beside the JAR, the original, only where CGP serves none or cannot be reached (or the build
 is offline). It checks each signature against the keys the build trusts, the subject against the JAR, and the signed
-statement and blueprint against the ones the JAR carries. No key is built in yet, so the task checks nothing until one
-is configured:
+statement and blueprint against the ones the JAR carries.
+
+Moderne's public keys are built into the plugin (`moderne-recipe-law-keys.pem`; today one key, AWS KMS
+`alias/codegenome-recipe-laws-1`, keyid `54a3ba15689bfb9f7225157854df660e81a61e2fdbf2decfc7a912d386b96756`), so the task
+checks out of the box. A build may trust further keys beside Moderne's, or turn Moderne's off:
 
 ```groovy
 recipeProofs {
-    trustedKey(file('moderne.pem'))    // a PEM public key; one call per trusted key
+    trustedKey(file('other.pem'))      // a further PEM public key, trusted beside Moderne's; one call per key
+    trustModerneKeys = true            // false trusts only the keys named with trustedKey
     // where the current bundles are, in a Maven repository's layout (this default is the path proposed to CGP)
     attestations = uri('https://artifacts.codegenomeproject.org/attestations/')
     requireSignatures = false          // true fails on a JAR with laws and no signatures
 }
 ```
 
-Trust is the list of keys and nothing else. A key that leaked is removed from the list, and whatever it signed no longer
-verifies until CGP has signed it again. During a planned rotation Moderne signs with both keys until CGP has signed every
-release again, so builds can trust the new key before they drop the old one. A signature that does not verify fails the
+The keys trusted are Moderne's built-in keys, unless `trustModerneKeys` is false, plus every key named with
+`trustedKey`; with none at all, the task checks nothing. Trust is that list and nothing else. Rotating Moderne's key is a
+release of this plugin that changes the built-in list. A key that leaked is removed from the list, and whatever it
+signed no longer verifies until CGP has signed it again. During a planned rotation Moderne signs with both keys until CGP
+has signed every release again, and the plugin release that adds the new key comes before the one that drops the old
+key. A signature that does not verify fails the
 build. A released JAR with laws and no signatures is reported, and fails the build only where `requireSignatures` is
 set. The format is described in rewrite-verification's `docs/conclusion-format.md`.
 

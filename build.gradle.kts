@@ -412,4 +412,5 @@ configure<LicenseExtension> {
     exclude("**/*.txt")
     exclude("**/*.json")
     exclude("**/suppressions.xml")
+    exclude("**/moderne-recipe-law-keys.pem")
 }

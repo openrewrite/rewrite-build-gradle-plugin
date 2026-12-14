@@ -45,13 +45,13 @@ import java.util.Map;
 
 /**
  * Checks the signatures of the released recipe JARs a module's build reads: every JAR on its runtime class path whose
- * {@code META-INF/rewrite/proofs/index.json} is of format 2, against the keys {@link RecipeProofsExtension} trusts
- * ({@link ReleaseSignatures}).
+ * {@code META-INF/rewrite/proofs/index.json} is of format 2, against Moderne's keys built into the plugin
+ * ({@link ModerneKeys}) and any others {@link RecipeProofsExtension} trusts ({@link ReleaseSignatures}).
  * <p>
  * For each such JAR it checks the current bundle of DSSE envelopes first, which CGP serves from its attestations path
  * ({@link RecipeProofsExtension#getAttestations()}) and signs again whenever Moderne rotates its key. Where CGP serves
- * none, or cannot be reached, it checks the bundle published beside the JAR, the original, as the fallback. Without a
- * trusted key the task checks nothing. A bundle that does not verify fails the build. A JAR with laws and no bundle is
+ * none, or cannot be reached, it checks the bundle published beside the JAR, the original, as the fallback. Where a
+ * build trusts no key at all (Moderne's turned off and none added), the task checks nothing. A bundle that does not verify fails the build. A JAR with laws and no bundle is
  * reported, and fails the build only where signatures are required.
  */
 @DisableCachingByDefault(because = "Checks signatures against the keys trusted when it runs")
@@ -70,10 +70,16 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
     public abstract SetProperty<ResolvedArtifactResult> getEnvelopes();
 
     /**
-     * The trusted keys, each as its PEM.
+     * The keys the build trusts besides Moderne's, each as its PEM.
      */
     @Input
     public abstract ListProperty<String> getTrustedKeys();
+
+    /**
+     * Whether Moderne's built-in keys are trusted as well.
+     */
+    @Input
+    public abstract Property<Boolean> getTrustModerneKeys();
 
     /**
      * The base of the current bundles CGP serves.
@@ -102,15 +108,22 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
 
     @TaskAction
     void verify() throws IOException {
-        if (getTrustedKeys().get().isEmpty()) {
-            getLogger().info("No Moderne public key is configured (recipeProofs.trustedKey), so the signatures of " +
-                             "released recipe JARs are not checked");
-            return;
-        }
         List<ReleaseSignatures.TrustedKey> keys = new ArrayList<>();
+        if (getTrustModerneKeys().get()) {
+            for (String pem : ModerneKeys.pems()) {
+                keys.add(ReleaseSignatures.TrustedKey.parse(pem));
+            }
+        }
         for (String configured : getTrustedKeys().get()) {
             keys.add(ReleaseSignatures.TrustedKey.parse(configured));
         }
+        if (keys.isEmpty()) {
+            getLogger().info("No key is trusted (recipeProofs.trustModerneKeys is false and no trustedKey is named), so " +
+                             "the signatures of released recipe JARs are not checked");
+            return;
+        }
+        getLogger().info("Trusting {} key(s): {}", keys.size(),
+                keys.stream().map(ReleaseSignatures.TrustedKey::id).toList());
         Map<ComponentIdentifier, ResolvedArtifactResult> beside = new HashMap<>();
         for (ResolvedArtifactResult envelope : getEnvelopes().get()) {
             beside.put(envelope.getId().getComponentIdentifier(), envelope);

@@ -29,17 +29,20 @@ import java.nio.file.Files;
 
 /**
  * The keys a build trusts to have signed the proofs of the released recipe JARs it reads, and where the current
- * signatures are served, as {@link RecipeProofsVerifyReleasesTask} checks them:
+ * signatures are served, as {@link RecipeProofsVerifyReleasesTask} checks them. Moderne's public keys are built into
+ * the plugin ({@link ModerneKeys}), so nothing needs configuring:
  * <pre>
  * recipeProofs {
- *     trustedKey(file("moderne.pem"))     // a PEM public key, ECDSA on P-256; one call per trusted key
+ *     trustedKey(file("other.pem"))       // trusts a further PEM public key, ECDSA on P-256, beside Moderne's
+ *     trustModerneKeys = true             // false trusts only the keys named with trustedKey
  *     attestations = uri("https://artifacts.codegenomeproject.org/attestations/")
  *     requireSignatures = false
  * }
  * </pre>
- * No key is built in yet, so without one the task checks nothing. Trust is the list of keys alone: a key that leaked is
- * removed from it, and during a planned rotation Moderne signs with the old and the new key until CGP has signed every
- * release again with the new one.
+ * The keys trusted are Moderne's built-in keys, unless {@link #getTrustModerneKeys()} is false, plus every key named
+ * with {@link #trustedKey(File)}. Without any, the task checks nothing. Trust is that list alone: a key that leaked is
+ * removed from it, by a release of this plugin for Moderne's keys, and during a planned rotation Moderne signs with the
+ * old and the new key until CGP has signed every release again with the new one.
  */
 public abstract class RecipeProofsExtension {
     /**
@@ -52,9 +55,16 @@ public abstract class RecipeProofsExtension {
     protected abstract ProviderFactory getProviders();
 
     /**
-     * Each trusted key as its PEM.
+     * The keys a build trusts besides Moderne's, each as its PEM. Moderne's built-in keys are not in this list: they are
+     * added when the task runs, unless {@link #getTrustModerneKeys()} is false, so that adding a key here can never
+     * replace them.
      */
     public abstract ListProperty<String> getTrustedKeys();
+
+    /**
+     * Whether Moderne's public keys built into the plugin are trusted. Defaults to true.
+     */
+    public abstract Property<Boolean> getTrustModerneKeys();
 
     /**
      * The base of the current bundles: {@code <base><group path>/<artifact>/<version>/<artifact>-<version>.jar.intoto.jsonl}.
@@ -69,7 +79,7 @@ public abstract class RecipeProofsExtension {
     public abstract Property<Boolean> getRequireSignatures();
 
     /**
-     * Trusts the public key in a PEM file.
+     * Trusts the public key in a PEM file, beside Moderne's.
      */
     public void trustedKey(File pem) {
         getTrustedKeys().add(getProviders().provider(() -> {
