@@ -247,6 +247,36 @@ The class files are read from the JAR the build publishes, the shadow JAR where 
 depends on the ASM release as well as on the class, so the plugin carries ASM 9.9.1 and loads it apart from the ASM on
 the build's classpath. A module without `META-INF/rewrite/proofs/` skips the task.
 
+### Laws with their evidence, and their signatures
+
+Where `index.json` is of format 2, each recipe ships instead the law its edits are instances of, with the recipe's
+evidence for it, as two files that rewrite-verification generates: a Markdown blueprint `<recipe>.md` for a person and
+an unsigned in-toto statement `<recipe>.intoto.json` (predicate type `https://moderne.io/attestation/recipe-law/v1`).
+The statement carries the same pin at `predicate.evidence.pins.plugin`, which `recipeProofsValidate` checks as above,
+and records the blueprint's SHA-256 at `predicate.blueprint`, so a blueprint edited by hand fails the build too. The
+index lists every blueprint and statement with its SHA-256, and a conclusion of format 1 left beside them fails the
+build: a directory holds the files of one format. The statement's subject names the module with an empty digest.
+Nothing is signed at a module's own build.
+
+When a module is released, Moderne fills in each statement's subject with the released JAR and its SHA-256, signs it
+in a DSSE envelope (ECDSA on P-256 with SHA-256) and publishes the envelopes beside the JAR as
+`<artifact>-<version>.jar.intoto.jsonl`, one line per law of the index. `recipeProofsVerifyReleases`, which `check`
+runs, checks them for every released JAR on the module's runtime classpath whose index is of format 2: each signature
+against the keys the build trusts, the subject against the JAR, and the signed statement and blueprint against the ones
+the JAR carries. No key is built in yet, so the task checks nothing until one is configured:
+
+```groovy
+recipeProofs {
+    trustedKey(file('moderne-2026.pem'))                  // a PEM public key
+    trustedKey(file('moderne-2025.pem'), '2027-01-31')    // trusted through this day, during a rotation
+    requireSignatures = false                             // true fails on a JAR with laws and no signatures
+}
+```
+
+A signature that does not verify fails the build. A released JAR with laws and no signatures beside it is reported, and
+fails the build only where `requireSignatures` is set. The format is described in rewrite-verification's
+`docs/conclusion-format.md`.
+
 ## Publishing
 
 Recipe and language libraries publish only to the Code Genome Project. `org.openrewrite.build.publish-cgp` (applied by

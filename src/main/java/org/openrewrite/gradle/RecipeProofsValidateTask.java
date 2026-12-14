@@ -73,11 +73,18 @@ import java.util.zip.ZipFile;
  * The task has no outputs, so it runs at every build of a module with conclusions: hashing a few files takes
  * milliseconds, and the test sources are named only in the conclusions it reads. Without a
  * {@code META-INF/rewrite/proofs/} directory the task is {@code NO-SOURCE}.
+ * <p>
+ * A directory whose {@code index.json} is of format 2 holds, for each recipe, the law its edits are instances of with
+ * the recipe's evidence for it: a Markdown blueprint {@code <recipe>.md} and an unsigned in-toto statement
+ * {@code <recipe>.intoto.json} (see {@link RecipeLaws}). The task then checks the same pins, which the statement carries
+ * at {@code predicate.evidence.pins.plugin}, and also that each blueprint is the one its statement records, so that a
+ * blueprint edited by hand fails the build. Nothing is signed at a module's own build: Moderne signs the statement when
+ * the module is released, and {@link RecipeProofsVerifyReleasesTask} checks the signatures of released recipe JARs.
  */
 @DisableCachingByDefault(because = "Hashes a few files, and the test sources it reads are named only in the conclusions")
 public abstract class RecipeProofsValidateTask extends DefaultTask {
     private static final int FORMAT = 1;
-    private static final String INDEX = "index.json";
+    static final String INDEX = "index.json";
     private static final String INDEXED_PREFIX = "META-INF/rewrite/proofs/";
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final ObjectMapper JSON = JsonMapper.builder()
@@ -126,8 +133,13 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         Path projectDirectory = getProjectDirectory().get().getAsFile().toPath();
         List<String> problems = new ArrayList<>();
 
-        Map<String, Conclusion> conclusions = readConclusions(proofs, projectDirectory, problems);
-        checkIndex(proofs, projectDirectory, conclusions, problems);
+        Map<String, Conclusion> conclusions;
+        if (RecipeLaws.isLawIndex(proofs.resolve(INDEX))) {
+            conclusions = readLaws(proofs, projectDirectory, problems);
+        } else {
+            conclusions = readConclusions(proofs, projectDirectory, problems);
+            checkIndex(proofs, projectDirectory, conclusions, problems);
+        }
         if (!conclusions.isEmpty()) {
             UnaryOperator<byte[]> writer = ProofPin.writer();
             try (ZipFile jar = new ZipFile(getRecipeJar().get().getAsFile())) {
@@ -166,6 +178,35 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             }
         }
         return conclusions;
+    }
+
+    /**
+     * Each law's pins, by its statement's file name, once the directory, its index of format 2, each statement and each
+     * blueprint are found to be what {@link RecipeLaws} requires.
+     */
+    private static Map<String, Conclusion> readLaws(Path proofs, Path projectDirectory, List<String> problems)
+            throws IOException {
+        Map<String, Conclusion> laws = new TreeMap<>();
+        RecipeLaws read = RecipeLaws.read(proofs);
+        String display = display(projectDirectory, proofs.resolve(INDEX));
+        if (!read.indexProblems().isEmpty()) {
+            problems.add(display + " does not match the files beside it:\n  - " +
+                         String.join("\n  - ", read.indexProblems()) + "\nThe files must be regenerated together.");
+        }
+        for (RecipeLaws.Law law : read.laws()) {
+            String file = display(projectDirectory, law.statement());
+            if (!law.problems().isEmpty()) {
+                problems.add(file + " " + String.join("; ", law.problems()) + ".");
+                continue;
+            }
+            try {
+                laws.put(law.statement().getFileName().toString(), Conclusion.ofPin(law.statement(), law.statementSha256(),
+                        law.recipe(), law.pin(), RecipeLaws.PIN_PATH));
+            } catch (Malformed e) {
+                problems.add(file + " " + e.getMessage() + ".");
+            }
+        }
+        return laws;
     }
 
     private static List<Path> jsonFiles(Path proofs) throws IOException {
@@ -247,7 +288,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         if (!conclusion.madeAsThisPluginPins()) {
             problems.add(display + " pins " + conclusion.recipe() + " with " + conclusion.madeWith() + ", but " +
                          "this plugin pins with " + Conclusion.describe(ProofPin.ASM, ProofPin.PARSING_OPTIONS,
-                    ProofPin.WRITER_FLAGS, ProofPin.REMOVED_ATTRIBUTES) + ". The conclusion must be regenerated.");
+                    ProofPin.WRITER_FLAGS, ProofPin.REMOVED_ATTRIBUTES) + ". The " + conclusion.noun() +
+                         " must be regenerated.");
             return;
         }
 
@@ -266,7 +308,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         }
         if (!changes.isEmpty()) {
             problems.add("The proof conclusion of " + conclusion.recipe() + " no longer matches the recipe:\n  - " +
-                         String.join("\n  - ", changes) + "\nThe conclusion in " + display + " must be regenerated.");
+                         String.join("\n  - ", changes) + "\nThe " + conclusion.noun() + " in " + display +
+                         " must be regenerated.");
         }
     }
 
@@ -309,9 +352,11 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
     }
 
     /**
-     * A conclusion as far as its pin goes.
+     * A conclusion of format 1, or the statement of a law of format 2, as far as its pin goes.
+     *
+     * @param noun what the file is, for the message that says it must be regenerated
      */
-    private record Conclusion(Path file, String sha256, String recipe, String asm, int parsingOptions,
+    private record Conclusion(Path file, String sha256, String recipe, String noun, String asm, int parsingOptions,
                               int writerFlags, List<String> removedAttributes, List<Pinned> classes,
                               List<Pinned> tests) {
 
@@ -324,9 +369,22 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             JsonNode recipe = Json.object(root, "", "recipe");
             String name = Json.text(recipe, "recipe", "name");
             JsonNode implementation = Json.object(recipe, "recipe", "implementation");
-            String pinPath = "recipe.implementation.pluginPin";
             JsonNode pin = Json.object(implementation, "recipe.implementation", "pluginPin");
+            return pinned(file, ProofPin.textSha256(bytes), name, "conclusion", pin, "recipe.implementation.pluginPin");
+        }
 
+        /**
+         * The pin of a law's statement of format 2, at {@code pinPath} in it.
+         */
+        static Conclusion ofPin(Path file, String sha256, String recipe, JsonNode pin, String pinPath) throws Malformed {
+            if (!pin.isObject()) {
+                throw new Malformed("has no object at " + pinPath);
+            }
+            return pinned(file, sha256, recipe, "statement of the law and its evidence", pin, pinPath);
+        }
+
+        private static Conclusion pinned(Path file, String sha256, String name, String noun, JsonNode pin,
+                                         String pinPath) throws Malformed {
             for (String field : List.of("asm", "parsingOptions", "writerFlags", "removedAttributes")) {
                 if (pin.get(field) == null) {
                     throw new Malformed("does not record how its pin was made: " + pinPath + " has no " + field);
@@ -357,7 +415,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
                 }
             }
 
-            return new Conclusion(file, ProofPin.textSha256(bytes), name, Json.text(pin, pinPath, "asm"),
+            return new Conclusion(file, sha256, name, noun, Json.text(pin, pinPath, "asm"),
                     Json.integer(pin, pinPath, "parsingOptions"), Json.integer(pin, pinPath, "writerFlags"),
                     removed, classes, tests);
         }
