@@ -108,7 +108,7 @@ class ReleaseSignaturesTest {
         Path bundle = bundle(s -> ((ObjectNode) s.get("predicate").get("theorem")).put("term", "0".repeat(64)), MODERNE);
 
         assertThat(verify(bundle, trusted(MODERNE)))
-          .contains("envelope 1 signs another statement than the JAR carries for " + RECIPES.get(0));
+          .contains("envelope 1 signs another statement than the JAR carries for " + RECIPES.getFirst());
     }
 
     @Test
@@ -150,7 +150,7 @@ class ReleaseSignaturesTest {
     void refusesABundleWithAnotherNumberOfEnvelopes() throws IOException {
         Path bundle = bundle(s -> {
         }, MODERNE);
-        Files.writeString(bundle, Files.readString(bundle) + Files.readAllLines(bundle).get(0) + "\n");
+        Files.writeString(bundle, Files.readString(bundle) + Files.readAllLines(bundle).getFirst() + "\n");
 
         assertThat(verify(bundle, trusted(MODERNE)))
           .containsExactly("the bundle has " + (RECIPES.size() + 1) + " envelope(s), and the JAR's index lists " +
