@@ -392,7 +392,7 @@ class RecipeLawsValidateTest {
     @Test
     void failsWhenAWitnessHasNoCode() throws Exception {
         recipeModule(STATIC_ANALYSIS);
-        int last = RecipeProofFixtures.statements(STATIC_ANALYSIS).get(0)
+        int last = RecipeProofFixtures.statements(STATIC_ANALYSIS).getFirst()
           .get("predicate").get("evidence").get("witnesses").size() - 1;
         editStatement(statement -> {
             ArrayNode witnesses = (ArrayNode) statement.get("predicate").get("evidence").get("witnesses");

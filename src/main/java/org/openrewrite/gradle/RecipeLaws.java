@@ -237,7 +237,7 @@ final class RecipeLaws {
         try (Stream<Path> files = Files.list(proofs)) {
             for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
                 String name = file.getFileName().toString();
-                if (name.equals(INDEX)) {
+                if (INDEX.equals(name)) {
                     continue;
                 }
                 if (name.endsWith(".md")) {

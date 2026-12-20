@@ -131,7 +131,7 @@ final class ProofPin {
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             boolean asm = name.startsWith("org.objectweb.asm.");
-            if (!asm && !name.equals(WRITER) && !name.startsWith(WRITER + "$")) {
+            if (!asm && !WRITER.equals(name) && !name.startsWith(WRITER + "$")) {
                 return super.loadClass(name, resolve);
             }
             synchronized (getClassLoadingLock(name)) {

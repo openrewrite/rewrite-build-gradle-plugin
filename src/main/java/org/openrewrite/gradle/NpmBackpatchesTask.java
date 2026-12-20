@@ -136,7 +136,7 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
 
         // The lockfile's own production tree, as npm ci installs it, which asks npm to resolve nothing.
         File temporary = getTemporaryDir();
-        getFileSystemOperations().delete(spec -> spec.delete((Object[]) temporary.listFiles()));
+        getFileSystemOperations().delete(spec -> spec.delete(temporary.listFiles()));
         File staging = new File(temporary, "staging");
         Files.createDirectories(staging.toPath());
         ObjectNode staged = packageJson.deepCopy();
@@ -282,7 +282,7 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
         List<String> installed = new ArrayList<>();
         if (Files.isDirectory(nodeModules)) {
             try (Stream<Path> files = Files.walk(nodeModules)) {
-                for (Path pkg : files.filter(f -> f.getFileName().toString().equals("package.json")).toList()) {
+                for (Path pkg : files.filter(f -> "package.json".equals(f.getFileName().toString())).toList()) {
                     JsonNode manifest = JSON.readTree(pkg.toFile());
                     installed.add(nodeModules.relativize(pkg.getParent()).toString().replace(File.separatorChar, '/') +
                                   "@" + manifest.path("version").asText());

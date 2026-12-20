@@ -114,7 +114,7 @@ final class ReleaseFixtures {
              Stream<Path> laws = Files.list(RecipeProofFixtures.laws(fixture))) {
             for (Path law : laws.sorted().toList()) {
                 zip.putNextEntry(new ZipEntry(RecipeLaws.PREFIX + law.getFileName()));
-                if (editIndex != null && law.getFileName().toString().equals(RecipeLaws.INDEX)) {
+                if (editIndex != null && RecipeLaws.INDEX.equals(law.getFileName().toString())) {
                     ObjectNode index = (ObjectNode) RecipeProofFixtures.read(law);
                     editIndex.accept(index);
                     zip.write(JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(index));
