@@ -265,6 +265,9 @@ dependencies {
         implementation("com.google.guava:guava:33.8.0-jre") {
             because("CVE-2026-102554, fixed in Guava 33.7.2")
         }
+        implementation("commons-codec:commons-codec:1.23.0") {
+            because("CVE-2026-119078: dependency-check-core 13.1.0 still brings 1.17.1")
+        }
         implementation("org.jsoup:jsoup:1.24.1") {
             because("CVE-2026-75140, fixed in jsoup 1.23.2")
         }
