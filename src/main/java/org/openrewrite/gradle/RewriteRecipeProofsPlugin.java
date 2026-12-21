@@ -52,7 +52,7 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
             // The JAR that is published, as for the recipe marketplace tasks: its class files are the ones a
             // statement's pins were taken from
             if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
-                task.getRecipeJar().convention(project.getTasks().named(ShadowJavaPlugin.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
+                task.getRecipeJar().convention(project.getTasks().named(ShadowJar.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
             } else {
                 task.getRecipeJar().convention(project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class).flatMap(Jar::getArchiveFile));
             }
