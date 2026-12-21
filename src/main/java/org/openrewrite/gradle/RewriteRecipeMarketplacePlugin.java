@@ -47,7 +47,7 @@ public class RewriteRecipeMarketplacePlugin implements Plugin<Project> {
             task.getVersion().convention(project.provider(() -> project.getVersion().toString()));
             task.getRuntimeClasspath().from(project.getConfigurations().getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME));
             if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
-                task.getRecipeJar().convention(project.getTasks().named(ShadowJavaPlugin.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
+                task.getRecipeJar().convention(project.getTasks().named(ShadowJar.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
             } else {
                 task.getRecipeJar().convention(project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class).flatMap(Jar::getArchiveFile));
             }
@@ -59,7 +59,7 @@ public class RewriteRecipeMarketplacePlugin implements Plugin<Project> {
                 task -> {
                     task.getRuntimeClasspath().from(project.getConfigurations().getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME));
                     if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
-                        task.getRecipeJar().convention(project.getTasks().named(ShadowJavaPlugin.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
+                        task.getRecipeJar().convention(project.getTasks().named(ShadowJar.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
                     } else {
                         task.getRecipeJar().convention(project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class).flatMap(Jar::getArchiveFile));
                     }
