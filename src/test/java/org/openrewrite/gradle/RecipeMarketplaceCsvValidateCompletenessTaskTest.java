@@ -192,14 +192,14 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
               id 'org.openrewrite.build.recipe-library-base'
               id 'org.openrewrite.build.publish'
           }
-          
+
           group = 'org.example'
           version = '1.0.0'
-          
+
           repositories {
               mavenCentral()
           }
-          
+
           dependencies {
               // Plugin provides rewrite dependencies
           }

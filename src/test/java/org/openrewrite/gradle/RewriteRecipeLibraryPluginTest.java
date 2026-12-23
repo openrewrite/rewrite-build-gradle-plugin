@@ -60,9 +60,9 @@ class RewriteRecipeLibraryPluginTest {
                 plugins {
                     id 'org.openrewrite.build.recipe-library'
                 }
-                                
+
                 version = '1.0'
-                                
+
                 recipeDependencies {
                     parserClasspath 'org.springframework.boot:spring-boot-actuator:2.+'
                 }
