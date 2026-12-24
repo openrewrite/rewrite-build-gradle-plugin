@@ -40,8 +40,8 @@ class ModerneProprietaryLicensePluginTest {
 
     @ParameterizedTest
     @CsvSource({
-            "emptySourceJar, sources",
-            "emptyJavadocJar, javadoc"
+      "emptySourceJar, sources",
+      "emptyJavadocJar, javadoc"
     })
     void emptyJarPackagesNothingFromTheProject(String taskName, String classifier, @TempDir File projectDir) throws IOException {
         Files.writeString(new File(projectDir, "README.md").toPath(), "# Not for publication");
@@ -69,28 +69,28 @@ class ModerneProprietaryLicensePluginTest {
         Files.writeString(new File(projectDir, "settings.gradle").toPath(), "rootProject.name = 'proprietary-consumer'");
         Files.writeString(new File(projectDir, "README.md").toPath(), "# Not for publication");
         Files.writeString(new File(projectDir, "gradle.properties").toPath(), """
-                group=com.example
-                version=1.0.0-SNAPSHOT
-                """);
+          group=com.example
+          version=1.0.0-SNAPSHOT
+          """);
         //language=groovy
         Files.writeString(new File(projectDir, "build.gradle").toPath(), """
-                plugins {
-                    id 'java-library'
-                    id 'org.openrewrite.build.publish'
-                    id 'org.openrewrite.build.moderne-proprietary-license'
-                }
-                publishing {
-                    repositories {
-                        maven { name = 'testRepo'; url = layout.buildDirectory.dir('repo') }
-                    }
-                }
-                """);
+          plugins {
+              id 'java-library'
+              id 'org.openrewrite.build.publish'
+              id 'org.openrewrite.build.moderne-proprietary-license'
+          }
+          publishing {
+              repositories {
+                  maven { name = 'testRepo'; url = layout.buildDirectory.dir('repo') }
+              }
+          }
+          """);
 
         GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("publishNebulaPublicationToTestRepoRepository")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("publishNebulaPublicationToTestRepoRepository")
+          .build();
 
         File published = new File(projectDir, "build/repo/com/example/proprietary-consumer/1.0.0-SNAPSHOT");
         for (String classifier : List.of("sources", "javadoc")) {
@@ -98,8 +98,8 @@ class ModerneProprietaryLicensePluginTest {
             assertThat(jars).as("published %s jar", classifier).isNotNull().hasSize(1);
             try (JarFile jar = new JarFile(jars[0])) {
                 assertThat(jar.stream().map(JarEntry::getName))
-                        .as("entries of %s", jars[0].getName())
-                        .allMatch(name -> name.startsWith("META-INF/"));
+                  .as("entries of %s", jars[0].getName())
+                  .allMatch(name -> name.startsWith("META-INF/"));
             }
         }
     }

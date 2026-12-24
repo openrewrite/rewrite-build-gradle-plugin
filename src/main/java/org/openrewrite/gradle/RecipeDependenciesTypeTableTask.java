@@ -69,7 +69,7 @@ public abstract class RecipeDependenciesTypeTableTask extends DefaultTask {
     public RecipeDependenciesTypeTableTask() {
         getSourceSetName().convention("main");
         getTargetDir().convention(
-                getProject().getLayout().getProjectDirectory().dir("src/main/resources")
+          getProject().getLayout().getProjectDirectory().dir("src/main/resources")
         );
     }
 
@@ -96,8 +96,8 @@ public abstract class RecipeDependenciesTypeTableTask extends DefaultTask {
                 String artifact = dependency.getKey().getName();
                 // Determine actual version; e.g. 5.+ might resolve to 5.3.39
                 String version = dependency.getValue().getName()
-                        .substring(artifact.length() + 1)
-                        .replaceAll(".jar$", "");
+                  .substring(artifact.length() + 1)
+                  .replaceAll(".jar$", "");
                 writer.jar(group, artifact, version).write(dependency.getValue().toPath());
                 getLogger().info("Wrote %s:%s:%s to %s".formatted(group, artifact, version, tsvFile));
             }
@@ -117,18 +117,18 @@ public abstract class RecipeDependenciesTypeTableTask extends DefaultTask {
         String sourceSetName = getSourceSetName().get();
 
         SourceDirectorySet resources = getProject().getExtensions().getByType(JavaPluginExtension.class)
-                .getSourceSets()
-                .getByName(sourceSetName)
-                .getResources();
+          .getSourceSets()
+          .getByName(sourceSetName)
+          .getResources();
 
         Set<File> resourcesDirs = resources.getSourceDirectories().getFiles();
 
         return resourcesDirs.stream()
-                .filter(dir -> dir.getAbsolutePath().equals(targetDirFile.getAbsolutePath()))
-                .findFirst()
-                .orElseThrow(() -> new GradleException("Provided target directory '" + targetDirFile.getAbsolutePath() +
-                        "' is not found in " + sourceSetName + " source set resources directories. " +
-                        "Available directories: " + resourcesDirs));
+          .filter(dir -> dir.getAbsolutePath().equals(targetDirFile.getAbsolutePath()))
+          .findFirst()
+          .orElseThrow(() -> new GradleException("Provided target directory '" + targetDirFile.getAbsolutePath() +
+            "' is not found in " + sourceSetName + " source set resources directories. " +
+            "Available directories: " + resourcesDirs));
     }
 
     private File createTsvFile(File matchedDir) throws IOException {

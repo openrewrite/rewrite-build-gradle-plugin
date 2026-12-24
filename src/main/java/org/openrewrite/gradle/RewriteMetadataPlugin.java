@@ -32,8 +32,8 @@ public class RewriteMetadataPlugin implements Plugin<Project> {
         project.getPlugins().apply(InfoPlugin.class);
 
         project.getTasks().withType(Jar.class).configureEach(task ->
-                task.getOutputs().doNotCacheIf(
-                        "provenance is injected after the caching decision", t -> true));
+          task.getOutputs().doNotCacheIf(
+            "provenance is injected after the caching decision", t -> true));
 
         project.getExtensions().configure(ContactsExtension.class, ext -> {
             Contact j = new Contact("team@moderne.io");

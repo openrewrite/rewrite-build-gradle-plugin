@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 final class PreReleaseVersions {
     private static final Pattern PRE_RELEASE = Pattern.compile(
-            "(?i).*[.-](snapshot|alpha|beta|preview|ea|m[.-]?\\d+|rc|cr)(?![a-z]).*");
+      "(?i).*[.-](snapshot|alpha|beta|preview|ea|m[.-]?\\d+|rc|cr)(?![a-z]).*");
 
     private PreReleaseVersions() {
     }
@@ -32,9 +32,9 @@ final class PreReleaseVersions {
 
     static boolean isDynamic(@Nullable String version) {
         return version != null && (version.contains("+") ||
-                                   version.startsWith("latest.") ||
-                                   version.startsWith("[") ||
-                                   version.startsWith("]") ||
-                                   version.startsWith("("));
+          version.startsWith("latest.") ||
+          version.startsWith("[") ||
+          version.startsWith("]") ||
+          version.startsWith("("));
     }
 }

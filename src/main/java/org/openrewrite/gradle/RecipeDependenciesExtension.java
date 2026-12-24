@@ -31,7 +31,7 @@ public class RecipeDependenciesExtension {
 
     @Inject
     public RecipeDependenciesExtension(ConfigurationContainer configurationContainer,
-                                       DependencyHandler dependencyHandler) {
+      DependencyHandler dependencyHandler) {
         this.configurationContainer = configurationContainer;
         this.dependencyHandler = dependencyHandler;
     }
@@ -113,7 +113,7 @@ public class RecipeDependenciesExtension {
                 throw e;
             }
             throw new GradleException("Could not resolve recipe dependency '" + dependencyNotation + "' to a release version. " +
-                                      "Pre-release versions " + rejected + " were skipped, as they are only used when pinned explicitly.", e);
+              "Pre-release versions " + rejected + " were skipped, as they are only used when pinned explicitly.", e);
         }
     }
 }

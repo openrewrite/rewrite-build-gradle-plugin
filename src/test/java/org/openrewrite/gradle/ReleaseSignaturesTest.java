@@ -143,7 +143,7 @@ class ReleaseSignaturesTest {
         assertThat(ReleaseSignatures.carried(versioned)).isEqualTo(ReleaseSignatures.Carried.LAWS);
         assertThat(ReleaseSignatures.verify(COORDINATE, versioned, bundle, trusted(MODERNE)))
           .containsExactlyElementsOf(eachEnvelope(" signs a statement of the predicate type \"" + predicateType +
-                                                  "\", not https://moderne.io/attestation/recipe-law"));
+            "\", not https://moderne.io/attestation/recipe-law"));
     }
 
     @Test
@@ -154,7 +154,7 @@ class ReleaseSignaturesTest {
 
         assertThat(verify(bundle, trusted(MODERNE)))
           .containsExactly("the bundle has " + (RECIPES.size() + 1) + " envelope(s), and the JAR's index lists " +
-                           RECIPES.size() + " law(s)");
+            RECIPES.size() + " law(s)");
     }
 
     @Test

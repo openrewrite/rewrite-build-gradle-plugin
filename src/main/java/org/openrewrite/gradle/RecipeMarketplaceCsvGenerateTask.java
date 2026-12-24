@@ -81,11 +81,11 @@ public abstract class RecipeMarketplaceCsvGenerateTask extends DefaultTask {
 
         // Get runtime classpath (dependencies only, excluding the recipe JAR itself)
         List<Path> classpath = getRuntimeClasspath()
-                .getFiles()
-                .stream()
-                .map(File::toPath)
-                .filter(path -> !path.equals(recipeJarPath)) // Exclude the recipe JAR itself
-                .collect(toList());
+          .getFiles()
+          .stream()
+          .map(File::toPath)
+          .filter(path -> !path.equals(recipeJarPath)) // Exclude the recipe JAR itself
+          .collect(toList());
 
         String groupId = getGroupId().get();
         String artifactId = getArtifactId().get();
@@ -95,9 +95,9 @@ public abstract class RecipeMarketplaceCsvGenerateTask extends DefaultTask {
         getLogger().info("Using GAV coordinates: {}:{}:{}", groupId, artifactId, version);
 
         MavenRecipeMarketplaceGenerator generator = new MavenRecipeMarketplaceGenerator(
-                new GroupArtifact(groupId, artifactId),
-                recipeJarPath,
-                classpath
+          new GroupArtifact(groupId, artifactId),
+          recipeJarPath,
+          classpath
         );
         RecipeMarketplace generated = generator.generate();
 

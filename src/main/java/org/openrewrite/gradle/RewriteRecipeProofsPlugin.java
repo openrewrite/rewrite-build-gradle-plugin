@@ -73,18 +73,18 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
             // The bundle of envelopes beside each released JAR that carries laws, looked for only where a key is trusted,
             // so that a build that checks nothing asks its repositories for nothing
             Provider<Boolean> checks = extension.getTrustModerneKeys().zip(extension.getTrustedKeys(),
-                    (moderne, added) -> moderne || !added.isEmpty());
+              (moderne, added) -> moderne || !added.isEmpty());
             Configuration envelopes = project.getConfigurations().create(ENVELOPES, c -> {
                 c.setCanBeConsumed(false);
                 c.setTransitive(false);
                 c.getDependencies().addAllLater(project.provider(() -> checks.get() ?
-                        bundlesOf(jars.get(), dependencies) : List.of()));
+                  bundlesOf(jars.get(), dependencies) : List.of()));
             });
             TaskProvider<RecipeProofsVerifyReleasesTask> verifyReleases = project.getTasks().register("recipeProofsVerifyReleases", RecipeProofsVerifyReleasesTask.class, task -> {
                 task.getRecipeJars().set(project.provider(() -> checks.get() ?
-                        jars.get() : Set.<ResolvedArtifactResult>of()));
+                  jars.get() : Set.<ResolvedArtifactResult>of()));
                 task.getEnvelopes().set(envelopes.getIncoming().artifactView(view -> view.lenient(true))
-                        .getArtifacts().getResolvedArtifacts());
+                  .getArtifacts().getResolvedArtifacts());
                 task.getTrustedKeys().set(extension.getTrustedKeys());
                 task.getTrustModerneKeys().set(extension.getTrustModerneKeys());
                 task.getAttestations().set(extension.getAttestations());
@@ -103,9 +103,9 @@ public class RewriteRecipeProofsPlugin implements Plugin<Project> {
         List<Dependency> bundles = new ArrayList<>();
         for (ResolvedArtifactResult jar : jars) {
             if (jar.getId().getComponentIdentifier() instanceof ModuleComponentIdentifier module &&
-                ReleaseSignatures.carriesLaws(jar.getFile().toPath())) {
+              ReleaseSignatures.carriesLaws(jar.getFile().toPath())) {
                 bundles.add(dependencies.create(module.getGroup() + ":" + module.getModule() + ":" + module.getVersion() +
-                                                "@" + ReleaseSignatures.BUNDLE_EXTENSION));
+                  "@" + ReleaseSignatures.BUNDLE_EXTENSION));
             }
         }
         return bundles;

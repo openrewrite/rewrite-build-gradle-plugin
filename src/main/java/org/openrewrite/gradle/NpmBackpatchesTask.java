@@ -128,7 +128,7 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
         }
         List<String> scopes = getOwnScopes().get();
         NpmBackpatches.Plan plan = NpmBackpatches.plan(JSON.readTree(getLockfile().get().getAsFile()),
-                NpmBackpatches.index(index()), dependency -> scopes.stream().anyMatch(dependency::startsWith));
+          NpmBackpatches.index(index()), dependency -> scopes.stream().anyMatch(dependency::startsWith));
         if (plan.isEmpty()) {
             getLogger().info("None of {}'s production dependencies takes a backpatch of the Backpatch Alliance's", name);
             return;
@@ -149,7 +149,7 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
         // Each backpatch where its upstream version is installed, so that whatever requires it from there takes it.
         for (Map.Entry<String, String> swap : plan.swaps().entrySet()) {
             swap(staging.toPath().resolve(swap.getKey()), NpmBackpatches.nameAt(swap.getKey()), swap.getValue(),
-                    new File(temporary, "backpatches").toPath());
+              new File(temporary, "backpatches").toPath());
         }
         // What npm pack would otherwise take the installed versions from
         Files.deleteIfExists(staging.toPath().resolve("node_modules/.package-lock.json"));
@@ -179,21 +179,21 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
         JSON.writerWithDefaultPrettyPrinter().writeValue(rewritten.toFile(), published);
 
         getLogger().lifecycle("Bundled the Backpatch Alliance's backpatches into {}, in {}: {}", name,
-                String.join(", ", plan.bundled()), String.join(", ", plan.fixed()));
+          String.join(", ", plan.bundled()), String.join(", ", plan.fixed()));
     }
 
     /** The alliance's npm index, which anyone may read. */
     private JsonNode index() throws IOException, InterruptedException {
         String url = getIndexUrl().get();
         HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(30))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
+          .connectTimeout(Duration.ofSeconds(30))
+          .followRedirects(HttpClient.Redirect.NORMAL)
+          .build();
         HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(60))
-                .header("Accept", "application/json")
-                .GET()
-                .build(), HttpResponse.BodyHandlers.ofString());
+          .timeout(Duration.ofSeconds(60))
+          .header("Accept", "application/json")
+          .GET()
+          .build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new GradleException("The Backpatch Alliance's npm index answered " + response.statusCode() + " at " + url);
         }
@@ -252,24 +252,24 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
      */
     private byte[] download(String url) throws IOException, InterruptedException {
         HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(30))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+          .connectTimeout(Duration.ofSeconds(30))
+          .followRedirects(HttpClient.Redirect.NEVER)
+          .build();
         String auth = "Basic " + Base64.getEncoder().encodeToString((getUsername().get() + ":" + getPassword().get())
-                .getBytes(StandardCharsets.UTF_8));
+          .getBytes(StandardCharsets.UTF_8));
         URI at = URI.create(url);
         HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(at)
-                .timeout(Duration.ofMinutes(5))
-                .header("Authorization", auth)
-                .GET()
-                .build(), HttpResponse.BodyHandlers.ofByteArray());
+          .timeout(Duration.ofMinutes(5))
+          .header("Authorization", auth)
+          .GET()
+          .build(), HttpResponse.BodyHandlers.ofByteArray());
         for (int hops = 0; response.statusCode() / 100 == 3 && hops < 5; hops++) {
             at = at.resolve(response.headers().firstValue("Location")
-                    .orElseThrow(() -> new GradleException("The Backpatch Alliance redirected " + url + " nowhere")));
+              .orElseThrow(() -> new GradleException("The Backpatch Alliance redirected " + url + " nowhere")));
             response = client.send(HttpRequest.newBuilder(at)
-                    .timeout(Duration.ofMinutes(5))
-                    .GET()
-                    .build(), HttpResponse.BodyHandlers.ofByteArray());
+              .timeout(Duration.ofMinutes(5))
+              .GET()
+              .build(), HttpResponse.BodyHandlers.ofByteArray());
         }
         if (response.statusCode() != 200) {
             throw new GradleException("The Backpatch Alliance answered " + response.statusCode() + " for " + url);
@@ -285,7 +285,7 @@ public abstract class NpmBackpatchesTask extends DefaultTask {
                 for (Path pkg : files.filter(f -> "package.json".equals(f.getFileName().toString())).toList()) {
                     JsonNode manifest = JSON.readTree(pkg.toFile());
                     installed.add(nodeModules.relativize(pkg.getParent()).toString().replace(File.separatorChar, '/') +
-                                  "@" + manifest.path("version").asText());
+                      "@" + manifest.path("version").asText());
                 }
             }
         }

@@ -114,7 +114,7 @@ class NpmBackpatchesTaskTest {
     }
 
     private static void publish(FakeNpm server, File work, Map<String, String> npmEnv, String name, String version,
-                                String dependencies, String main) throws Exception {
+      String dependencies, String main) throws Exception {
         File tarball = pack(work, npmEnv, name, version, dependencies, main);
         byte[] bytes = Files.readAllBytes(tarball.toPath());
         server.put("registry/" + name + "/-/" + tarball.getName(), bytes);
@@ -134,7 +134,7 @@ class NpmBackpatchesTaskTest {
     }
 
     private static File pack(File work, Map<String, String> npmEnv, String name, String version, String dependencies,
-                             String main) throws Exception {
+      String main) throws Exception {
         File source = new File(work, name + "-" + version);
         Files.createDirectories(source.toPath());
         Files.writeString(new File(source, "package.json").toPath(), """
@@ -180,7 +180,7 @@ class NpmBackpatchesTaskTest {
     private static BuildResult gradle(File project, FakeNpm server, Map<String, String> npmEnv, boolean credentials) {
         Map<String, String> env = new HashMap<>(System.getenv());
         env.keySet().removeIf(name -> name.startsWith("MAVEN_CENTRAL_MIRROR_") ||
-                                      name.startsWith("ORG_GRADLE_PROJECT_backpatch"));
+          name.startsWith("ORG_GRADLE_PROJECT_backpatch"));
         env.putAll(npmEnv);
         List<String> arguments = new ArrayList<>(List.of("npmPack", "-PcodegenomeUsername=", "-PcodegenomePassword=",
           "-PbackpatchUrl=" + server.url() + "maven/"));
@@ -266,7 +266,7 @@ class NpmBackpatchesTaskTest {
             try (exchange) {
                 String path = exchange.getRequestURI().getPath();
                 if (path.startsWith("/npm/") &&
-                    !AUTHORIZATION.equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                  !AUTHORIZATION.equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                     exchange.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"alliance\"");
                     exchange.sendResponseHeaders(401, -1);
                     return;

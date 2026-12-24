@@ -60,8 +60,8 @@ class RecipeLawsValidateTest {
     private static final String VISITOR_CLASS = "org/openrewrite/staticanalysis/EqualsAvoidsNull$1.class";
     private static final String RECIPE_TEST = "src/test/java/org/openrewrite/staticanalysis/EqualsAvoidsNullTest.java";
     private static final String REGENERATE = "Maintainers at Moderne regenerate recipe proof conclusions: say on the " +
-                                             "pull request that this check failed, and one of them will push the " +
-                                             "regenerated files to it.";
+      "pull request that this check failed, and one of them will push the " +
+      "regenerated files to it.";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @TempDir
@@ -105,7 +105,7 @@ class RecipeLawsValidateTest {
 
         assertThat(outcome(result)).isEqualTo(SUCCESS);
         assertThat(result.getOutput()).contains(RecipeProofFixtures.statements(fixture).size() +
-                                                " recipe law(s) match their recipes' classes and tests");
+          " recipe law(s) match their recipes' classes and tests");
     }
 
     @Test
@@ -247,8 +247,8 @@ class RecipeLawsValidateTest {
         assertThat(result.getOutput())
           .contains("pins " + RECIPE + " with org.ow2.asm:asm:9.10.0, ClassReader parsing options 0 and ClassWriter flags 0")
           .contains("but this plugin pins with org.ow2.asm:asm:9.9.1, ClassReader parsing options 0 and ClassWriter flags 0, " +
-                    "removing LineNumberTable, LocalVariableTable, LocalVariableTypeTable, SourceFile, SourceDebugExtension. " +
-                    "The statement of the law and its evidence must be regenerated.");
+            "removing LineNumberTable, LocalVariableTable, LocalVariableTypeTable, SourceFile, SourceDebugExtension. " +
+            "The statement of the law and its evidence must be regenerated.");
     }
 
     @Test
@@ -316,9 +316,9 @@ class RecipeLawsValidateTest {
         assertThat(outcome(result)).isEqualTo(FAILED);
         assertThat(result.getOutput())
           .contains(PROOFS + "index.json has a format field, as the recipe proofs of earlier releases do. This plugin " +
-                    "reads only recipe laws: an index.json without a format that lists, for each recipe, an in-toto " +
-                    "statement <recipe>.intoto.json of the predicate type https://moderne.io/attestation/recipe-law. " +
-                    "The files in " + PROOFS.substring(0, PROOFS.length() - 1) + " must be regenerated.")
+            "reads only recipe laws: an index.json without a format that lists, for each recipe, an in-toto " +
+            "statement <recipe>.intoto.json of the predicate type https://moderne.io/attestation/recipe-law. " +
+            "The files in " + PROOFS.substring(0, PROOFS.length() - 1) + " must be regenerated.")
           .contains(REGENERATE)
           .doesNotContain("does not match the files beside it");
     }
@@ -338,7 +338,7 @@ class RecipeLawsValidateTest {
         assertThat(outcome(result)).isEqualTo(FAILED);
         assertThat(result.getOutput())
           .contains(STATEMENT + " has the predicate type \"" + predicateType + "\", but the statement of a law has the " +
-                    "predicate type https://moderne.io/attestation/recipe-law.");
+            "predicate type https://moderne.io/attestation/recipe-law.");
     }
 
     @Test
@@ -375,7 +375,7 @@ class RecipeLawsValidateTest {
 
         assertThat(result.getOutput())
           .contains("laws[0] has blueprint, which an entry does not have: it has exactly recipe, law, relation, " +
-                    "statement (file and sha256) and status");
+            "statement (file and sha256) and status");
     }
 
     @Test

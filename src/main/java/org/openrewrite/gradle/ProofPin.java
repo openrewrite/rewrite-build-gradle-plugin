@@ -39,7 +39,7 @@ final class ProofPin {
     static final int PARSING_OPTIONS = 0;
     static final int WRITER_FLAGS = 0;
     static final List<String> REMOVED_ATTRIBUTES = List.of("LineNumberTable", "LocalVariableTable",
-            "LocalVariableTypeTable", "SourceFile", "SourceDebugExtension");
+      "LocalVariableTypeTable", "SourceFile", "SourceDebugExtension");
 
     private static final String ASM_JAR = "asm-9.9.1.jar";
     // The SHA-256 of asm-9.9.1.jar on Maven Central

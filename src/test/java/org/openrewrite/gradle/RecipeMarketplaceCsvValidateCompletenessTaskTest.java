@@ -70,10 +70,10 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
         // CSV contains a recipe that doesn't exist in the JAR
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
-          maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,This recipe does not exist.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
+            maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,This recipe does not exist.
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -95,9 +95,9 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
         // CSV only contains one recipe, but JAR has two
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -119,10 +119,10 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
         // CSV has one phantom recipe and is missing one real recipe
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
-          maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,Does not exist.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
+            maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,Does not exist.
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -147,10 +147,10 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
         // Recipe appears in multiple categories - should be treated as single recipe
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description,category1
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Java
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Cleanup
-          """);
+            ecosystem,packageName,name,displayName,description,category1
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Java
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Cleanup
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -169,9 +169,9 @@ class RecipeMarketplaceCsvValidateCompletenessTaskTest {
         csvFile.getParentFile().mkdirs();
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description,category1,category2
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Example,Cleanup
-          """);
+            ecosystem,packageName,name,displayName,description,category1,category2
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.,Example,Cleanup
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)

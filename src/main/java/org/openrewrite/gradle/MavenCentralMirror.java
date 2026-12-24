@@ -47,9 +47,9 @@ final class MavenCentralMirror {
      * to Maven Central.
      */
     private static final Set<String> MAVEN_CENTRAL_HOSTS = Set.of(
-            "repo.maven.apache.org",
-            "repo1.maven.org",
-            PLUGIN_PORTAL_HOST);
+      "repo.maven.apache.org",
+      "repo1.maven.org",
+      PLUGIN_PORTAL_HOST);
 
     private final String url;
     private final String pluginPortalUrl;
@@ -137,8 +137,8 @@ final class MavenCentralMirror {
      */
     Map<String, String> environment() {
         return Map.of(
-                "MAVEN_CENTRAL_MIRROR_URL", url,
-                "MAVEN_CENTRAL_MIRROR_USERNAME", username,
-                "MAVEN_CENTRAL_MIRROR_PASSWORD", password);
+          "MAVEN_CENTRAL_MIRROR_URL", url,
+          "MAVEN_CENTRAL_MIRROR_USERNAME", username,
+          "MAVEN_CENTRAL_MIRROR_PASSWORD", password);
     }
 }

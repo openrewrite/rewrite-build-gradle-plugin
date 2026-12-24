@@ -40,17 +40,17 @@ public class RewriteCgpPublishPlugin implements Plugin<Project> {
             return;
         }
         project.getExtensions().configure(PublishingExtension.class, publishing ->
-                publishing.getRepositories().maven(repo -> {
-                    repo.setName("cgp");
-                    repo.setUrl(URI.create(CGP_URL));
-                    repo.credentials(AwsCredentials.class, creds -> {
-                        creds.setAccessKey(System.getenv("AWS_ACCESS_KEY_ID"));
-                        creds.setSecretKey(System.getenv("AWS_SECRET_ACCESS_KEY"));
-                        String sessionToken = System.getenv("AWS_SESSION_TOKEN");
-                        if (sessionToken != null && !sessionToken.isEmpty()) {
-                            creds.setSessionToken(sessionToken);
-                        }
-                    });
-                }));
+          publishing.getRepositories().maven(repo -> {
+              repo.setName("cgp");
+              repo.setUrl(URI.create(CGP_URL));
+              repo.credentials(AwsCredentials.class, creds -> {
+                  creds.setAccessKey(System.getenv("AWS_ACCESS_KEY_ID"));
+                  creds.setSecretKey(System.getenv("AWS_SECRET_ACCESS_KEY"));
+                  String sessionToken = System.getenv("AWS_SESSION_TOKEN");
+                  if (sessionToken != null && !sessionToken.isEmpty()) {
+                      creds.setSessionToken(sessionToken);
+                  }
+              });
+          }));
     }
 }

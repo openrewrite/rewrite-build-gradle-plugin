@@ -32,7 +32,7 @@ public class RewriteRootProjectPlugin implements Plugin<Project> {
 
         if (project.getExtensions().findByType(ReleasePluginExtension.class) != null) {
             project.getExtensions().configure(ReleasePluginExtension.class, ext ->
-                    ext.setDefaultVersionStrategy(NetflixOssStrategies.SNAPSHOT(project)));
+              ext.setDefaultVersionStrategy(NetflixOssStrategies.SNAPSHOT(project)));
         }
 
         project.defaultTasks("build");

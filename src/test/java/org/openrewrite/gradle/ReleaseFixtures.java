@@ -65,8 +65,8 @@ final class ReleaseFixtures {
 
         String pem() {
             return "-----BEGIN PUBLIC KEY-----\n" +
-                   Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(pair.getPublic().getEncoded()) +
-                   "\n-----END PUBLIC KEY-----\n";
+              Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(pair.getPublic().getEncoded()) +
+              "\n-----END PUBLIC KEY-----\n";
         }
 
         String id() {
@@ -135,7 +135,7 @@ final class ReleaseFixtures {
      * each key, one envelope a line. {@code edit} may change a statement after its subject is filled in.
      */
     static String bundle(String fixture, String coordinate, Path jar, Consumer<ObjectNode> edit, TestKey... keys)
-            throws IOException {
+      throws IOException {
         String sha256 = ProofPin.sha256(Files.readAllBytes(jar));
         StringBuilder lines = new StringBuilder();
         for (ObjectNode statement : RecipeProofFixtures.statements(fixture)) {

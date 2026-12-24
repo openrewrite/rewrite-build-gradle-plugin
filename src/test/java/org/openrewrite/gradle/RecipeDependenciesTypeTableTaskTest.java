@@ -427,7 +427,7 @@ class RecipeDependenciesTypeTableTaskTest {
     }
 
     private static void assertJarContainsClass(@Nullable Path jarPath, String classFileName) throws IOException {
-        if(jarPath == null) {
+        if (jarPath == null) {
             fail("Expected non-null path");
             return;
         }

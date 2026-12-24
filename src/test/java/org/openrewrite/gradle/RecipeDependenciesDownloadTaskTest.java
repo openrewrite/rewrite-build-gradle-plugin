@@ -24,18 +24,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RecipeDependenciesDownloadTaskTest {
 
     @CsvSource(
-            textBlock = """
-                    29.+    29.0-jre    true
-                    [2,3[    2.5.1.RELEASE    true
-                    2.+    1.5.7.RELEASE    false
-                    """,
-            delimiterString = "    "
+      textBlock = """
+        29.+    29.0-jre    true
+        [2,3[    2.5.1.RELEASE    true
+        2.+    1.5.7.RELEASE    false
+        """,
+      delimiterString = "    "
     )
     @ParameterizedTest
     void matches(String selector, String oldVersion, boolean expected) {
         assertThat(RecipeDependenciesDownloadTask.shouldReplace(
-                new DefaultExternalModuleDependency("group", "name", selector),
-                "name-" + oldVersion
+          new DefaultExternalModuleDependency("group", "name", selector),
+          "name-" + oldVersion
         )).isEqualTo(expected);
     }
 }

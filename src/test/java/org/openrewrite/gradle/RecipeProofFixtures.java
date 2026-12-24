@@ -59,7 +59,7 @@ final class RecipeProofFixtures {
      */
     static Path laws(String fixture) {
         URL index = RecipeProofFixtures.class.getClassLoader()
-                .getResource("recipe-laws/" + fixture + "/META-INF/rewrite/proofs/index.json");
+          .getResource("recipe-laws/" + fixture + "/META-INF/rewrite/proofs/index.json");
         try {
             return Path.of(Objects.requireNonNull(index, fixture).toURI()).getParent();
         } catch (URISyntaxException e) {
@@ -85,8 +85,8 @@ final class RecipeProofFixtures {
      */
     static List<String> recipes(String fixture) {
         return statements(fixture).stream()
-                .map(statement -> statement.get("predicate").get("evidence").get("recipe").asText())
-                .toList();
+          .map(statement -> statement.get("predicate").get("evidence").get("recipe").asText())
+          .toList();
     }
 
     /**
@@ -94,12 +94,12 @@ final class RecipeProofFixtures {
      */
     static Path jar(String fixture) {
         String fixtures = Objects.requireNonNull(System.getProperty("org.openrewrite.gradle.recipeProofFixtures"),
-                "the build names the fixture JARs in org.openrewrite.gradle.recipeProofFixtures");
+          "the build names the fixture JARs in org.openrewrite.gradle.recipeProofFixtures");
         return Arrays.stream(fixtures.split(File.pathSeparator))
-                .map(Path::of)
-                .filter(jar -> jar.getFileName().toString().equals(fixture + ".jar"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No " + fixture + ".jar among " + fixtures));
+          .map(Path::of)
+          .filter(jar -> jar.getFileName().toString().equals(fixture + ".jar"))
+          .findFirst()
+          .orElseThrow(() -> new IllegalStateException("No " + fixture + ".jar among " + fixtures));
     }
 
     static byte[] classFile(Path jar, String path) {

@@ -88,7 +88,7 @@ public class RewriteDependencyRepositoriesPlugin implements Plugin<Project> {
         String cgpPassword = cgpPassword(project.getProviders());
         boolean cgpConfigured = cgpConfigured(cgpUsername, cgpPassword);
         repositories.add(new MavenRepository(CGP_ID, CGP_URL, "true", "true", true,
-                cgpConfigured ? cgpUsername : null, cgpConfigured ? cgpPassword : null, null, false));
+          cgpConfigured ? cgpUsername : null, cgpConfigured ? cgpPassword : null, null, false));
         MavenCentralMirror mirror = MavenCentralMirror.ifAvailable(project.getProviders());
         repositories.add(mirror == null ? MavenRepository.MAVEN_CENTRAL : mirror.asMavenCentral());
         return repositories;

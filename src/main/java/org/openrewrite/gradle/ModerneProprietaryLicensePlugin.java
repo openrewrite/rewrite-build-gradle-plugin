@@ -43,13 +43,13 @@ public class ModerneProprietaryLicensePlugin implements Plugin<Project> {
         project.getPlugins().apply(MavenBasePublishPlugin.class);
         PublishingExtension publishing = project.getExtensions().getByType(PublishingExtension.class);
         publishing.publications(publications ->
-                publications.withType(MavenPublication.class, p -> configureLicense(p, emptySourcesJar, emptyJavadocJar)));
+          publications.withType(MavenPublication.class, p -> configureLicense(p, emptySourcesJar, emptyJavadocJar)));
 
         project.getTasks().withType(Jar.class).configureEach(jar ->
-                jar.getManifest().attributes(Map.of(
-                        "License-Name", LICENSE_NAME,
-                        "License-Url", LICENSE_URL
-                )));
+          jar.getManifest().attributes(Map.of(
+            "License-Name", LICENSE_NAME,
+            "License-Url", LICENSE_URL
+          )));
     }
 
     private static @Nullable Jar replaceWithEmptyJar(Project project, String taskName, String emptyTaskName, String classifier) {
@@ -60,7 +60,7 @@ public class ModerneProprietaryLicensePlugin implements Plugin<Project> {
         replaced.setEnabled(false);
 
         Jar emptyJar = project.getTasks().create(emptyTaskName, Jar.class, task ->
-                task.getArchiveClassifier().set(classifier));
+          task.getArchiveClassifier().set(classifier));
         project.getTasks().named("assemble", task -> task.dependsOn(emptyJar));
         return emptyJar;
     }
@@ -74,13 +74,13 @@ public class ModerneProprietaryLicensePlugin implements Plugin<Project> {
         }
 
         publication.pom(pom ->
-                pom.licenses(licenses ->
-                        licenses.license(license -> {
-                            ((DefaultMavenPom) licenses).getLicenses().clear();
-                            license.getName().set(LICENSE_NAME);
-                            license.getUrl().set(LICENSE_URL);
-                        })
-                )
+          pom.licenses(licenses ->
+            licenses.license(license -> {
+                ((DefaultMavenPom) licenses).getLicenses().clear();
+                license.getName().set(LICENSE_NAME);
+                license.getUrl().set(LICENSE_URL);
+            })
+          )
         );
     }
 }

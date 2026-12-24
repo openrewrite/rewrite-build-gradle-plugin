@@ -38,20 +38,20 @@ public class ModerneSourceAvailableLicensePlugin implements Plugin<Project> {
         publishing.publications(publications -> publications.withType(MavenPublication.class, this::configureLicense));
 
         project.getTasks().withType(Jar.class).configureEach(jar ->
-                jar.getManifest().attributes(Map.of(
-                        "License-Name", LICENSE_NAME,
-                        "License-Url", LICENSE_URL
-                )));
+          jar.getManifest().attributes(Map.of(
+            "License-Name", LICENSE_NAME,
+            "License-Url", LICENSE_URL
+          )));
     }
 
     private void configureLicense(MavenPublication publication) {
         publication.pom(pom ->
-            pom.licenses(licenses -> {
-                ((DefaultMavenPom) licenses).getLicenses().clear();
-                licenses.license(license -> {
-                    license.getName().set(LICENSE_NAME);
-                    license.getUrl().set(LICENSE_URL);
-                });
-            }));
+          pom.licenses(licenses -> {
+              ((DefaultMavenPom) licenses).getLicenses().clear();
+              licenses.license(license -> {
+                  license.getName().set(LICENSE_NAME);
+                  license.getUrl().set(LICENSE_URL);
+              });
+          }));
     }
 }

@@ -74,9 +74,9 @@ final class RecipeLaws {
     private static final Set<String> ENTRY_MEMBERS = Set.of("recipe", "law", "relation", "statement", "status");
     private static final Set<String> STATEMENT_FILE_MEMBERS = Set.of("file", "sha256");
     private static final ObjectMapper JSON = JsonMapper.builder()
-            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .build();
+      .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+      .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      .build();
 
     private final boolean earlierShape;
     private final List<String> indexProblems;
@@ -151,7 +151,7 @@ final class RecipeLaws {
         }
         for (String member : unexpected(index, INDEX_MEMBERS)) {
             indexProblems.add("it has " + member + ", which an index does not have: it has exactly package, version " +
-                              "and laws");
+              "and laws");
         }
         String pkg = text(index, "package");
         if (pkg == null || !pkg.matches("[^\\s:]+:[^\\s:]+")) {
@@ -183,7 +183,7 @@ final class RecipeLaws {
      * requires; then the index's problems say why.
      */
     private static @Nullable Law entry(Path proofs, @Nullable String pkg, JsonNode entry, String where,
-                                       Set<String> listed, List<String> indexProblems) throws IOException {
+      Set<String> listed, List<String> indexProblems) throws IOException {
         if (!entry.isObject()) {
             indexProblems.add(where + " is not an object");
             return null;
@@ -194,7 +194,7 @@ final class RecipeLaws {
         }
         if (!extra.isEmpty()) {
             indexProblems.add(where + " has " + String.join(", ", extra) + ", which an entry does not have: it has " +
-                              "exactly recipe, law, relation, statement (file and sha256) and status");
+              "exactly recipe, law, relation, statement (file and sha256) and status");
             return null;
         }
         String recipe = text(entry, "recipe");
@@ -202,14 +202,14 @@ final class RecipeLaws {
         String statementFile = text(entry.path("statement"), "file");
         String statementSha = text(entry.path("statement"), "sha256");
         if (recipe == null || law == null || !SHA256.matcher(law).matches() || text(entry, "relation") == null ||
-            text(entry, "status") == null || statementFile == null || statementSha == null) {
+          text(entry, "status") == null || statementFile == null || statementSha == null) {
             indexProblems.add(where + " is not a recipe with its law (a SHA-256 in lowercase hexadecimal), relation, " +
-                              "statement and status");
+              "statement and status");
             return null;
         }
         if (!statementFile.equals(PREFIX + recipe + STATEMENT)) {
             indexProblems.add(where + " names " + statementFile + ", which is not the statement of " + recipe + " in " +
-                              PREFIX);
+              PREFIX);
             return null;
         }
         if (!listed.add(recipe)) {
@@ -225,7 +225,7 @@ final class RecipeLaws {
         String statementNow = ProofPin.textSha256(statementBytes);
         if (!statementSha.equals(statementNow)) {
             indexProblems.add("it records the SHA-256 of " + statementFile + " as " + statementSha +
-                              ", but the file's is " + statementNow);
+              ", but the file's is " + statementNow);
         }
         return law(recipe, law, pkg, statement, statementBytes);
     }
@@ -242,15 +242,15 @@ final class RecipeLaws {
                 }
                 if (name.endsWith(".md")) {
                     indexProblems.add(PREFIX + name + " is a blueprint, which a law does not have: the page a person " +
-                                      "reads is rendered from the signed statement, so the blueprint is deleted");
+                      "reads is rendered from the signed statement, so the blueprint is deleted");
                 } else if (name.endsWith(STATEMENT)) {
                     if (!listed.contains(name.substring(0, name.length() - STATEMENT.length()))) {
                         indexProblems.add("it does not list " + PREFIX + name);
                     }
                 } else if (name.endsWith(".json")) {
                     indexProblems.add(PREFIX + name + " is not a statement of a law: beside " + INDEX + " the " +
-                                      "directory holds only the statements <recipe>" + STATEMENT + " it lists, and a " +
-                                      "law replaces the conclusion it re-issues");
+                      "directory holds only the statements <recipe>" + STATEMENT + " it lists, and a " +
+                      "law replaces the conclusion it re-issues");
                 }
             }
         }
@@ -263,8 +263,8 @@ final class RecipeLaws {
             root = JSON.readTree(bytes);
         } catch (IOException e) {
             return new Law(recipe, file, JSON.nullNode(),
-                    List.of("is not valid JSON: " + (e instanceof JsonProcessingException j ? j.getOriginalMessage() :
-                            e.getMessage())));
+              List.of("is not valid JSON: " + (e instanceof JsonProcessingException j ? j.getOriginalMessage() :
+                e.getMessage())));
         }
         if (root == null || !root.isObject()) {
             return new Law(recipe, file, JSON.nullNode(), List.of("is not a JSON object"));
@@ -274,14 +274,14 @@ final class RecipeLaws {
         }
         if (!PREDICATE_TYPE.equals(root.path("predicateType").asText())) {
             problems.add("has the predicate type " + root.path("predicateType") + ", but the statement of a law has " +
-                         "the predicate type " + PREDICATE_TYPE);
+              "the predicate type " + PREDICATE_TYPE);
         }
         JsonNode subject = root.path("subject");
         if (!subject.isArray() || subject.size() != 1 || subject.get(0).size() != 2 ||
-            !subject.get(0).path("digest").isObject() || !subject.get(0).path("digest").isEmpty() ||
-            !subject.get(0).path("name").isTextual()) {
+          !subject.get(0).path("digest").isObject() || !subject.get(0).path("digest").isEmpty() ||
+          !subject.get(0).path("name").isTextual()) {
             problems.add("is not unsigned and unbound: its subject must be the module alone, with an empty digest, " +
-                         "which the release fills in");
+              "which the release fills in");
         } else if (pkg != null && !pkg.equals(subject.get(0).get("name").asText())) {
             problems.add("is about " + subject.get(0).get("name").asText() + ", but the index about " + pkg);
         }
@@ -322,7 +322,7 @@ final class RecipeLaws {
             for (String side : new String[]{"before", "after"}) {
                 if (!isSourceList(witness.path(side))) {
                     problems.add("has no source files at predicate.evidence.witnesses[" + i + "]." + side +
-                                 ": each witness carries its test's code before and after the edit, as a list of texts");
+                      ": each witness carries its test's code before and after the edit, as a list of texts");
                 }
             }
             i++;
