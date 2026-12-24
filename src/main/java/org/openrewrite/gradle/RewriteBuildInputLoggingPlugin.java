@@ -26,9 +26,9 @@ public class RewriteBuildInputLoggingPlugin implements Plugin<Project> {
     public void apply(Project project) {
         boolean releasing = project.hasProperty("releasing");
         project.getLogger().info("This {} a release build",
-                releasing ? "is" : "is not");
+          releasing ? "is" : "is not");
         boolean nightly = Objects.equals(System.getenv("GITHUB_WORKFLOW"), "nightly-ci");
         project.getLogger().info("This {} a nightly build",
-                nightly ? "is" : "is not");
+          nightly ? "is" : "is not");
     }
 }

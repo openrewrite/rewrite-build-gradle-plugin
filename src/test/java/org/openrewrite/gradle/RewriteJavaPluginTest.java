@@ -376,7 +376,7 @@ class RewriteJavaPluginTest {
         for (int i = 0; i < testcases.getLength(); i++) {
             Element testcase = (Element) testcases.item(i);
             outcomes.add(testcase.getAttribute("name") +
-                         (testcase.getElementsByTagName("failure").getLength() > 0 ? " failed" : " passed"));
+              (testcase.getElementsByTagName("failure").getLength() > 0 ? " failed" : " passed"));
         }
         return outcomes;
     }

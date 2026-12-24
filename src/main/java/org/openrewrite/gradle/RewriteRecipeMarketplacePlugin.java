@@ -56,18 +56,18 @@ public class RewriteRecipeMarketplacePlugin implements Plugin<Project> {
         });
 
         TaskProvider<RecipeMarketplaceCsvValidateCompletenessTask> recipeCsvValidateCompleteness = project.getTasks().register("recipeCsvValidateCompleteness", RecipeMarketplaceCsvValidateCompletenessTask.class,
-                task -> {
-                    task.getRuntimeClasspath().from(project.getConfigurations().getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME));
-                    if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
-                        task.getRecipeJar().convention(project.getTasks().named(ShadowJar.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
-                    } else {
-                        task.getRecipeJar().convention(project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class).flatMap(Jar::getArchiveFile));
-                    }
+          task -> {
+              task.getRuntimeClasspath().from(project.getConfigurations().getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME));
+              if (project.getPlugins().hasPlugin(ShadowJavaPlugin.class)) {
+                  task.getRecipeJar().convention(project.getTasks().named(ShadowJar.SHADOW_JAR_TASK_NAME, ShadowJar.class).flatMap(Jar::getArchiveFile));
+              } else {
+                  task.getRecipeJar().convention(project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class).flatMap(Jar::getArchiveFile));
+              }
 
-                    task.getCsvFile().convention(recipesCsvFile);
-                    task.getMarkerFile().convention(markerFile(project, task));
-                    task.mustRunAfter(recipeCsvGenerate);
-                });
+              task.getCsvFile().convention(recipesCsvFile);
+              task.getMarkerFile().convention(markerFile(project, task));
+              task.mustRunAfter(recipeCsvGenerate);
+          });
 
         // Create a composite task that runs both validations
         TaskProvider<Task> recipeCsvValidate = project.getTasks().register("recipeCsvValidate", task -> {
@@ -78,8 +78,8 @@ public class RewriteRecipeMarketplacePlugin implements Plugin<Project> {
 
         // Configure check task when Java plugin is applied
         project.getPlugins().withType(JavaPlugin.class, javaPlugin ->
-            // Add CSV validation to the check phase
-            project.getTasks().named("check").configure(check -> check.dependsOn(recipeCsvValidate)));
+          // Add CSV validation to the check phase
+          project.getTasks().named("check").configure(check -> check.dependsOn(recipeCsvValidate)));
     }
 
     private static Provider<RegularFile> markerFile(Project project, Task task) {

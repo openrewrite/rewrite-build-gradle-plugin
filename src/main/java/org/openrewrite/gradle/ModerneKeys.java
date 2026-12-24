@@ -33,7 +33,7 @@ final class ModerneKeys {
     static final String RESOURCE = "moderne-recipe-law-keys.pem";
 
     private static final Pattern PEM = Pattern.compile(
-            "-----BEGIN PUBLIC KEY-----[A-Za-z0-9+/=\\s]+-----END PUBLIC KEY-----");
+      "-----BEGIN PUBLIC KEY-----[A-Za-z0-9+/=\\s]+-----END PUBLIC KEY-----");
 
     private ModerneKeys() {
     }

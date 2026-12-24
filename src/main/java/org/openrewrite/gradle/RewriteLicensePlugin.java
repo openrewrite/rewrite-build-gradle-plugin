@@ -44,36 +44,38 @@ public class RewriteLicensePlugin implements Plugin<Project> {
         });
 
         project.getTasks().withType(LicenseFormat.class, task ->
-            ((ExtraPropertiesExtension) task.getExtensions().getByName("ext"))
-                    .set("year", Calendar.getInstance().get(Calendar.YEAR)));
+          ((ExtraPropertiesExtension) task.getExtensions().getByName("ext"))
+            .set("year", Calendar.getInstance().get(Calendar.YEAR)));
 
         project.getTasks().withType(Jar.class).configureEach(jar ->
-                jar.getManifest().attributes(Map.of(
-                        "License-Name", LICENSE_NAME,
-                        "License-Url", LICENSE_URL
-                )));
+          jar.getManifest().attributes(Map.of(
+            "License-Name", LICENSE_NAME,
+            "License-Url", LICENSE_URL
+          )));
 
         project.getExtensions().configure(LicenseExtension.class, ext -> {
             ext.setSkipExistingHeaders(Optional
-                    .ofNullable((String) project.findProperty("licenseSkipExistingHeaders"))
-                    .map(Boolean::parseBoolean)
-                    .orElse(true));
+              .ofNullable((String) project.findProperty("licenseSkipExistingHeaders"))
+              .map(Boolean::parseBoolean)
+              .orElse(true));
             ext.getExcludePatterns().addAll(Arrays.asList("**/*.tokens", "**/*.config", "**/*.interp", "**/*.txt", "**/*.bat",
-                    "**/*.zip", "**/*.csv", "**/gradlew", "**/*.dontunpack", "**/*.css",
-                    "**/*.editorconfig", "**/*.md", "**/*.jar", "**/*.tsv.gz",
-                    "**/*.xslt", "**/*.wsdl", "**/*.scss",
-                    // JSON cannot hold a comment, so it carries no header, and licenseFormat would break it adding one
-                    "**/*.json"));
+              "**/*.zip", "**/*.csv", "**/gradlew", "**/*.dontunpack", "**/*.css",
+              "**/*.editorconfig", "**/*.md", "**/*.jar", "**/*.tsv.gz",
+              "**/*.xslt", "**/*.wsdl", "**/*.scss",
+              // JSON cannot hold a comment, so it carries no header, and licenseFormat would break it adding one
+              "**/*.json"));
             ext.setHeader(project.getRootProject().file("gradle/licenseHeader.txt"));
-            ext.mapping(new HashMap<>() {{
-                put("kt", "SLASHSTAR_STYLE");
-                put("java", "SLASHSTAR_STYLE");
-                put("ts", "SLASHSTAR_STYLE");
-            }});
+            ext.mapping(new HashMap<>() {
+                {
+                    put("kt", "SLASHSTAR_STYLE");
+                    put("java", "SLASHSTAR_STYLE");
+                    put("ts", "SLASHSTAR_STYLE");
+                }
+            });
             ext.setStrictCheck(Optional
-                    .ofNullable((String) project.findProperty("licenseStrictCheck"))
-                    .map(Boolean::parseBoolean)
-                    .orElse(true));
+              .ofNullable((String) project.findProperty("licenseStrictCheck"))
+              .map(Boolean::parseBoolean)
+              .orElse(true));
         });
     }
 }

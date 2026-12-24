@@ -60,7 +60,7 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
     public void apply(Project project) {
         RewriteRecipeLibraryExtension ext = project.getExtensions().create("rewriteRecipe", RewriteRecipeLibraryExtension.class);
         ext.getRewriteVersion().convention(project.hasProperty("releasing") ?
-                "latest.release" : "latest.integration");
+          "latest.release" : "latest.integration");
 
         project.getPlugins().apply(RewriteJavaPlugin.class);
         project.getPlugins().apply(RewriteRecipeMarketplacePlugin.class);
@@ -73,12 +73,12 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
             task.getSourceSetName().convention("main");
             RecipeDependenciesExtension extension = project.getExtensions().getByType(RecipeDependenciesExtension.class);
             task.getRecipeDependenciesClasspath().from(
-                project.provider(() -> extension.getResolvedForSourceSet("main").values())
+              project.provider(() -> extension.getResolvedForSourceSet("main").values())
             );
         });
         project.getTasks().register("downloadRecipeDependencies", RecipeDependenciesDownloadTask.class, task -> {
             task.getResourceDirectories().from(project.getExtensions().getByType(JavaPluginExtension.class)
-                    .getSourceSets().getByName("main").getResources().getSourceDirectories());
+              .getSourceSets().getByName("main").getResources().getSourceDirectories());
             task.getRecipeDependencies().set(project.provider(recipeDependencies::getResolved));
         });
 
@@ -91,17 +91,17 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
 
                 // Register task for each source set
                 String taskName = "main".equals(sourceSetName) ? "createTypeTable" :
-                        "create" + capitalize(sourceSetName) + "TypeTable";
+                  "create" + capitalize(sourceSetName) + "TypeTable";
 
                 if (!"main".equals(sourceSetName)) {
                     project.getTasks().register(taskName, RecipeDependenciesTypeTableTask.class, task -> {
                         task.getSourceSetName().convention(sourceSetName);
                         task.getTargetDir().convention(
-                            project.getLayout().getProjectDirectory().dir("src/" + sourceSetName + "/resources")
+                          project.getLayout().getProjectDirectory().dir("src/" + sourceSetName + "/resources")
                         );
                         RecipeDependenciesExtension extension = project.getExtensions().getByType(RecipeDependenciesExtension.class);
                         task.getRecipeDependenciesClasspath().from(
-                            project.provider(() -> extension.getResolvedForSourceSet(sourceSetName).values())
+                          project.provider(() -> extension.getResolvedForSourceSet(sourceSetName).values())
                         );
                     });
                 }
@@ -120,7 +120,7 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
      */
     private static void handTestsTheToolingPlugin(Project project) {
         Configuration testRuntimeClasspath = project.getConfigurations()
-                .getByName(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME);
+          .getByName(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME);
         Configuration toolingPlugin = project.getConfigurations().create("rewriteToolingPlugin", configuration -> {
             configuration.setCanBeConsumed(false);
             configuration.shouldResolveConsistentlyWith(testRuntimeClasspath);
@@ -129,24 +129,24 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
                 testAttributes.keySet().forEach(key -> copyAttribute(project, key, testAttributes, attributes));
             });
             configuration.withDependencies(dependencies -> toolingModelVersion(testRuntimeClasspath).ifPresent(version ->
-                    dependencies.add(project.getDependencies().create("org.openrewrite.gradle.tooling:plugin:" + version))));
+              dependencies.add(project.getDependencies().create("org.openrewrite.gradle.tooling:plugin:" + version))));
         });
         project.getTasks().named(JavaPlugin.TEST_TASK_NAME, Test.class, test ->
-                test.getJvmArgumentProviders().add(new ToolingPluginClasspath(toolingPlugin,
-                        project.getLayout().getBuildDirectory().file("tmp/" + test.getName() + "/tooling-plugin-classpath.txt"))));
+          test.getJvmArgumentProviders().add(new ToolingPluginClasspath(toolingPlugin,
+            project.getLayout().getBuildDirectory().file("tmp/" + test.getName() + "/tooling-plugin-classpath.txt"))));
     }
 
     private static Optional<String> toolingModelVersion(Configuration testRuntimeClasspath) {
         return testRuntimeClasspath.getIncoming().getResolutionResult().getAllComponents().stream()
-                .map(ResolvedComponentResult::getId)
-                .filter(ModuleComponentIdentifier.class::isInstance)
-                .map(ModuleComponentIdentifier.class::cast)
-                .filter(id -> "org.openrewrite.gradle.tooling".equals(id.getGroup()) && "model".equals(id.getModule()))
-                .map(ModuleComponentIdentifier::getVersion)
-                // A lock pins a snapshot by its timestamp, which the plugin's snapshot need not share. Asked for by
-                // its base version, the plugin gets the lock's own pin.
-                .map(version -> version.replaceFirst("-\\d{8}\\.\\d{6}-\\d+$", "-SNAPSHOT"))
-                .findFirst();
+          .map(ResolvedComponentResult::getId)
+          .filter(ModuleComponentIdentifier.class::isInstance)
+          .map(ModuleComponentIdentifier.class::cast)
+          .filter(id -> "org.openrewrite.gradle.tooling".equals(id.getGroup()) && "model".equals(id.getModule()))
+          .map(ModuleComponentIdentifier::getVersion)
+          // A lock pins a snapshot by its timestamp, which the plugin's snapshot need not share. Asked for by
+          // its base version, the plugin gets the lock's own pin.
+          .map(version -> version.replaceFirst("-\\d{8}\\.\\d{6}-\\d+$", "-SNAPSHOT"))
+          .findFirst();
     }
 
     // Read lazily: the target JVM version attribute comes from the toolchain, and reading it while the plugin is
@@ -203,25 +203,25 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
      */
     private static void addRewriteJava25Parser(Project project) {
         project.getConfigurations().named(JavaPlugin.TEST_RUNTIME_ONLY_CONFIGURATION_NAME, testRuntimeOnly ->
-                testRuntimeOnly.withDependencies(dependencies -> {
-                    boolean rewriteBom = project.getConfigurations()
-                            .getByName(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME)
-                            .getAllDependencies().stream()
-                            .anyMatch(RewriteRecipeLibraryBasePlugin::isRewritePlatform);
-                    if (rewriteBom) {
-                        dependencies.add(project.getDependencies().create("org.openrewrite:rewrite-java-25"));
-                    }
-                }));
+          testRuntimeOnly.withDependencies(dependencies -> {
+              boolean rewriteBom = project.getConfigurations()
+                .getByName(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME)
+                .getAllDependencies().stream()
+                .anyMatch(RewriteRecipeLibraryBasePlugin::isRewritePlatform);
+              if (rewriteBom) {
+                  dependencies.add(project.getDependencies().create("org.openrewrite:rewrite-java-25"));
+              }
+          }));
     }
 
     private static boolean isRewritePlatform(Dependency dependency) {
         if (!(dependency instanceof ModuleDependency module) || module.getGroup() == null ||
-            !(module.getGroup().startsWith("org.openrewrite") || module.getGroup().startsWith("io.moderne"))) {
+          !(module.getGroup().startsWith("org.openrewrite") || module.getGroup().startsWith("io.moderne"))) {
             return false;
         }
         Category category = module.getAttributes().getAttribute(Category.CATEGORY_ATTRIBUTE);
         return category != null && (Category.REGULAR_PLATFORM.equals(category.getName()) ||
-                                    Category.ENFORCED_PLATFORM.equals(category.getName()));
+          Category.ENFORCED_PLATFORM.equals(category.getName()));
     }
 
     /**
@@ -260,7 +260,7 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
             // to this suite in their own build script via
             // `testing.suites.named("cliCompat")`.
             deps.addProvider("cliCompatImplementation",
-                    recipeExt.getRewriteVersion().map(v -> deps.platform("org.openrewrite:rewrite-bom:" + v)));
+              recipeExt.getRewriteVersion().map(v -> deps.platform("org.openrewrite:rewrite-bom:" + v)));
             deps.add("cliCompatImplementation", "org.openrewrite:rewrite-test");
             deps.add("cliCompatImplementation", "org.openrewrite:rewrite-java");
             deps.add("cliCompatImplementation", "org.openrewrite:rewrite-java-test");
@@ -269,7 +269,7 @@ public class RewriteRecipeLibraryBasePlugin implements Plugin<Project> {
 
             suite.getTargets().all(target -> target.getTestTask().configure(test -> {
                 test.getJavaLauncher().set(toolchains.launcherFor(spec ->
-                        spec.getLanguageVersion().set(JavaLanguageVersion.of(25))));
+                  spec.getLanguageVersion().set(JavaLanguageVersion.of(25))));
 
                 // -PcliCompatVersion=... overrides the version hardcoded in the tests
                 // by forwarding into the system property ModwRunner reads. The

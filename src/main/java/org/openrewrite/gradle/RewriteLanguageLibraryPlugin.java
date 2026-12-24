@@ -38,7 +38,7 @@ public class RewriteLanguageLibraryPlugin implements Plugin<Project> {
             task.getSourceSetName().convention("main");
             RecipeDependenciesExtension extension = project.getExtensions().getByType(RecipeDependenciesExtension.class);
             task.getRecipeDependenciesClasspath().from(
-                project.provider(() -> extension.getResolvedForSourceSet("main").values())
+              project.provider(() -> extension.getResolvedForSourceSet("main").values())
             );
         });
 
@@ -51,17 +51,17 @@ public class RewriteLanguageLibraryPlugin implements Plugin<Project> {
 
                 // Register task for each source set
                 String taskName = "main".equals(sourceSetName) ? "createTypeTable" :
-                        "create" + capitalize(sourceSetName) + "TypeTable";
+                  "create" + capitalize(sourceSetName) + "TypeTable";
 
                 if (!"main".equals(sourceSetName)) {
                     project.getTasks().register(taskName, RecipeDependenciesTypeTableTask.class, task -> {
                         task.getSourceSetName().convention(sourceSetName);
                         task.getTargetDir().convention(
-                            project.getLayout().getProjectDirectory().dir("src/" + sourceSetName + "/resources")
+                          project.getLayout().getProjectDirectory().dir("src/" + sourceSetName + "/resources")
                         );
                         RecipeDependenciesExtension extension = project.getExtensions().getByType(RecipeDependenciesExtension.class);
                         task.getRecipeDependenciesClasspath().from(
-                            project.provider(() -> extension.getResolvedForSourceSet(sourceSetName).values())
+                          project.provider(() -> extension.getResolvedForSourceSet(sourceSetName).values())
                         );
                     });
                 }

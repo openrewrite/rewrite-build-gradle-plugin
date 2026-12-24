@@ -46,28 +46,28 @@ class RewriteJava8TextBlocksTest {
     void modifiedBytecodesToBeJava8Compatible() throws Exception {
         writeFile(settingsFile, "rootProject.name = 'my-project'");
         String buildFileContent = """
-                plugins {
-                    id 'org.openrewrite.build.recipe-repositories'
-                    id 'org.openrewrite.build.java-base'
-                    id 'org.openrewrite.build.java8-text-blocks'
-                }
-                """;
+          plugins {
+              id 'org.openrewrite.build.recipe-repositories'
+              id 'org.openrewrite.build.java-base'
+              id 'org.openrewrite.build.java8-text-blocks'
+          }
+          """;
         writeFile(buildFile, buildFileContent);
         writeFile(new File(testProjectDir, "src/main/java/org/openrewrite/Test.java"),
-                """
-                        class Test {
-                            String s = \"""
-                                Hello world!
-                                \""";
-                        }
-                        """);
+          """
+            class Test {
+                String s = \"""
+                    Hello world!
+                    \""";
+            }
+            """);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(testProjectDir)
-                .withArguments("compileJava")
-                .withPluginClasspath()
-                .withDebug(true)
-                .build();
+          .withProjectDir(testProjectDir)
+          .withArguments("compileJava")
+          .withPluginClasspath()
+          .withDebug(true)
+          .build();
 
         assertThat(requireNonNull(result.task(":compileJava")).getOutcome()).isEqualTo(SUCCESS);
     }

@@ -113,8 +113,8 @@ final class BackpatchAlliance {
         });
         // The platform sets versions for the whole build, so no other repository may offer one.
         repos.exclusiveContent(exclusive -> exclusive
-                .forRepositories(alliance)
-                .filter(filter -> filter.includeGroup(GROUP)));
+          .forRepositories(alliance)
+          .filter(filter -> filter.includeGroup(GROUP)));
     }
 
     /** The platform on the main compile and runtime classpaths, once the project is a Java one. */
@@ -122,7 +122,7 @@ final class BackpatchAlliance {
         project.getPlugins().withType(JavaPlugin.class, java -> {
             ConfigurationContainer configurations = project.getConfigurations();
             Configuration platform = configurations.dependencyScope(CONFIGURATION, scope ->
-                    scope.setDescription("The Moderne Backpatch Alliance's platform, which the main classpaths extend")).get();
+              scope.setDescription("The Moderne Backpatch Alliance's platform, which the main classpaths extend")).get();
             project.getDependencies().add(CONFIGURATION, project.getDependencies().platform(PLATFORM));
             configurations.named(JavaPlugin.COMPILE_CLASSPATH_CONFIGURATION_NAME, classpath -> classpath.extendsFrom(platform));
             configurations.named(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME, classpath -> classpath.extendsFrom(platform));
@@ -151,7 +151,7 @@ final class BackpatchAlliance {
         SortedMap<String, String> backpatches = new TreeMap<>();
         for (ResolvedComponentResult component : runtimeClasspath.getIncoming().getResolutionResult().getAllComponents()) {
             if (component.getId() instanceof ModuleComponentIdentifier id && id.getVersion().contains(MARKER) &&
-                !GROUP.equals(id.getGroup()) && !named.contains(id.getGroup() + ":" + id.getModule())) {
+              !GROUP.equals(id.getGroup()) && !named.contains(id.getGroup() + ":" + id.getModule())) {
                 backpatches.put(id.getGroup() + ":" + id.getModule(), id.getVersion());
             }
         }

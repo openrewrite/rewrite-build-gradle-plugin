@@ -73,9 +73,9 @@ class RecipeMarketplaceCsvValidateTaskTest {
         // Invalid: display name doesn't start with uppercase
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,test recipe,A test recipe.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,test recipe,A test recipe.
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -97,10 +97,10 @@ class RecipeMarketplaceCsvValidateTaskTest {
         // Valid content but incomplete: phantom recipe
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
-          maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,Does not exist.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
+            maven,org.example:test-recipe-project,org.example.PhantomRecipe,Phantom recipe,Does not exist.
+            """);
 
         BuildResult result = GradleRunner.create()
           .withProjectDir(projectDir)
@@ -154,9 +154,9 @@ class RecipeMarketplaceCsvValidateTaskTest {
 
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,An edited test recipe.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,An edited test recipe.
+            """);
         assertThat(runner.build().taskPaths(SUCCESS)).contains(":recipeCsvValidateContent", ":recipeCsvValidateCompleteness");
     }
 
@@ -282,9 +282,9 @@ class RecipeMarketplaceCsvValidateTaskTest {
         csvFile.getParentFile().mkdirs();
         Files.writeString(csvFile.toPath(),
           """
-          ecosystem,packageName,name,displayName,description
-          maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
-          """);
+            ecosystem,packageName,name,displayName,description
+            maven,org.example:test-recipe-project,org.example.TestRecipe,Test recipe,A test recipe.
+            """);
     }
 
     private void createGradleBuildFiles(@Language("gradle") String buildFileContent) throws IOException {

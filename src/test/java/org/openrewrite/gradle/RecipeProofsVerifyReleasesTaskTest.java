@@ -96,7 +96,7 @@ class RecipeProofsVerifyReleasesTaskTest {
         assertThat(result.getOutput())
           .contains("envelope 1 signs another statement than the JAR carries")
           .contains("envelope 1 signs a statement of the predicate type \"https://moderne.io/attestation/recipe-law/v2\", " +
-                    "not https://moderne.io/attestation/recipe-law");
+            "not https://moderne.io/attestation/recipe-law");
     }
 
     @ParameterizedTest
@@ -116,7 +116,7 @@ class RecipeProofsVerifyReleasesTaskTest {
         assertThat(outcome(result)).isEqualTo(SUCCESS);
         assertThat(result.getOutput())
           .contains(COORDINATE + " carries recipe proofs of an earlier shape (its index.json has a format field), " +
-                    "whose signatures this plugin does not check")
+            "whose signatures this plugin does not check")
           .contains("0 released recipe JAR(s) carry proofs that Moderne signed")
           .doesNotContain("do not verify")
           .doesNotContain("no signatures were published");
@@ -228,7 +228,7 @@ class RecipeProofsVerifyReleasesTaskTest {
         try {
             // no trailing slash on the base: the path is still appended under it
             buildFile("trustedKey(file('moderne.pem'))\n    attestations = uri('http://127.0.0.1:" +
-                      server.getAddress().getPort() + "/cgp')");
+              server.getAddress().getPort() + "/cgp')");
 
             BuildResult served = verify().build();
 

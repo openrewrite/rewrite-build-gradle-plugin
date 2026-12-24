@@ -33,9 +33,9 @@ public class RewriteDependencyCheckPlugin implements Plugin<Project> {
         project.getPlugins().apply(DependencyCheckPlugin.class);
 
         float failBuildOnCVSS = Float
-                .parseFloat(System.getenv("FAIL_BUILD_ON_CVSS") != null ? System.getenv("FAIL_BUILD_ON_CVSS") : "9");
+          .parseFloat(System.getenv("FAIL_BUILD_ON_CVSS") != null ? System.getenv("FAIL_BUILD_ON_CVSS") : "9");
         String format = System.getenv("DEPENDENCY_CHECK_FORMAT") != null ? System.getenv("DEPENDENCY_CHECK_FORMAT") :
-                "HTML";
+          "HTML";
 
         // upsert suppressions file
         generateSuppressionsFile(project);

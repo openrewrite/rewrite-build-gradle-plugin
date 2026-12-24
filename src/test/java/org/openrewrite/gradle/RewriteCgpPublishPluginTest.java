@@ -49,26 +49,26 @@ class RewriteCgpPublishPluginTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'cgp-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'java-library'
-                    id 'maven-publish'
-                    id 'org.openrewrite.build.publish-cgp'
-                }
-                group = 'com.example'
-                version = '1.0.0-SNAPSHOT'
-                publishing { publications { maven(MavenPublication) { from components.java } } }
-                """);
+          plugins {
+              id 'java-library'
+              id 'maven-publish'
+              id 'org.openrewrite.build.publish-cgp'
+          }
+          group = 'com.example'
+          version = '1.0.0-SNAPSHOT'
+          publishing { publications { maven(MavenPublication) { from components.java } } }
+          """);
 
         Map<String, String> env = new HashMap<>(System.getenv());
         env.put("AWS_ACCESS_KEY_ID", "test-access-key");
         env.put("AWS_SECRET_ACCESS_KEY", "test-secret-key");
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withEnvironment(env)
-                .withArguments("publish", "--dry-run")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withEnvironment(env)
+          .withArguments("publish", "--dry-run")
+          .build();
 
         assertThat(result.getOutput()).contains(":publishMavenPublicationToCgpRepository");
     }

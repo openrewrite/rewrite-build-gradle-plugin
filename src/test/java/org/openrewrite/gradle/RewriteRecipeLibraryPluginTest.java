@@ -57,25 +57,25 @@ class RewriteRecipeLibraryPluginTest {
 
         //language=groovy
         String buildFileContent = """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library'
-                }
+          plugins {
+              id 'org.openrewrite.build.recipe-library'
+          }
 
-                version = '1.0'
+          version = '1.0'
 
-                recipeDependencies {
-                    parserClasspath 'org.springframework.boot:spring-boot-actuator:2.+'
-                }
-                """;
+          recipeDependencies {
+              parserClasspath 'org.springframework.boot:spring-boot-actuator:2.+'
+          }
+          """;
 
         writeFile(buildFile, buildFileContent);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("downloadRecipeDependencies", "--stacktrace", "--warning-mode=fail")
-                .withPluginClasspath()
-                .withDebug(true)
-                .build();
+          .withProjectDir(projectDir)
+          .withArguments("downloadRecipeDependencies", "--stacktrace", "--warning-mode=fail")
+          .withPluginClasspath()
+          .withDebug(true)
+          .build();
 
         assertThat(requireNonNull(result.task(":downloadRecipeDependencies")).getOutcome()).isEqualTo(SUCCESS);
         String[] list = cp.list();
@@ -102,24 +102,24 @@ class RewriteRecipeLibraryPluginTest {
 
         //language=groovy
         String buildFileContent = """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library'
-                }
-                version = '1.0'
-                recipeDependencies {
-                    parserClasspath 'com.google.guava:guava:30.1-jre'
-                    parserClasspath 'com.google.guava:guava:31.1-jre'
-                }
-                """;
+          plugins {
+              id 'org.openrewrite.build.recipe-library'
+          }
+          version = '1.0'
+          recipeDependencies {
+              parserClasspath 'com.google.guava:guava:30.1-jre'
+              parserClasspath 'com.google.guava:guava:31.1-jre'
+          }
+          """;
 
         writeFile(buildFile, buildFileContent);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("downloadRecipeDependencies", "--stacktrace", "--warning-mode=fail")
-                .withPluginClasspath()
-                .withDebug(true)
-                .build();
+          .withProjectDir(projectDir)
+          .withArguments("downloadRecipeDependencies", "--stacktrace", "--warning-mode=fail")
+          .withPluginClasspath()
+          .withDebug(true)
+          .build();
 
         assertThat(requireNonNull(result.task(":downloadRecipeDependencies")).getOutcome()).isEqualTo(SUCCESS);
 
@@ -162,28 +162,28 @@ class RewriteRecipeLibraryPluginTest {
         writeFile(settingsFile, "rootProject.name = 'my-project'");
         //language=groovy
         writeFile(buildFile, """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library-base'
-                }
-                java {
-                    toolchain {
-                        languageVersion = JavaLanguageVersion.of(17)
-                    }
-                }
-                tasks.register('printToolchain') {
-                    def languageVersion = java.toolchain.languageVersion
-                    doLast {
-                        println "TOOLCHAIN=${languageVersion.get()}"
-                    }
-                }
-                """);
+          plugins {
+              id 'org.openrewrite.build.recipe-library-base'
+          }
+          java {
+              toolchain {
+                  languageVersion = JavaLanguageVersion.of(17)
+              }
+          }
+          tasks.register('printToolchain') {
+              def languageVersion = java.toolchain.languageVersion
+              doLast {
+                  println "TOOLCHAIN=${languageVersion.get()}"
+              }
+          }
+          """);
 
         assertThat(GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("printToolchain", "--stacktrace")
-                .withPluginClasspath()
-                .build()
-                .getOutput())
+          .withProjectDir(projectDir)
+          .withArguments("printToolchain", "--stacktrace")
+          .withPluginClasspath()
+          .build()
+          .getOutput())
           .contains("TOOLCHAIN=17");
     }
 
@@ -191,38 +191,38 @@ class RewriteRecipeLibraryPluginTest {
         writeFile(settingsFile, "rootProject.name = 'my-project'");
         //language=groovy
         writeFile(buildFile, """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library-base'
-                }
-                repositories {
-                    maven { url = file('repository') }
-                }
-                dependencies {
-                    testImplementation 'org.openrewrite.gradle.tooling:model:%s'
-                }
-                tasks.register('printToolingPluginClasspath') {
-                    doLast {
-                        def property = '-Dorg.openrewrite.gradle.local.use-embedded-classpath='
-                        def manifest = tasks.test.allJvmArgs.find { it.startsWith(property) }.substring(property.length())
-                        new File(manifest).eachLine { println "TOOLING_PLUGIN_CLASSPATH=${new File(it).name}" }
-                    }
-                }
-                """.formatted(modelVersion));
+          plugins {
+              id 'org.openrewrite.build.recipe-library-base'
+          }
+          repositories {
+              maven { url = file('repository') }
+          }
+          dependencies {
+              testImplementation 'org.openrewrite.gradle.tooling:model:%s'
+          }
+          tasks.register('printToolingPluginClasspath') {
+              doLast {
+                  def property = '-Dorg.openrewrite.gradle.local.use-embedded-classpath='
+                  def manifest = tasks.test.allJvmArgs.find { it.startsWith(property) }.substring(property.length())
+                  new File(manifest).eachLine { println "TOOLING_PLUGIN_CLASSPATH=${new File(it).name}" }
+              }
+          }
+          """.formatted(modelVersion));
 
         return GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("printToolingPluginClasspath", "--stacktrace")
-                .withPluginClasspath()
-                .build()
-                .getOutput()
-                .lines()
-                .filter(line -> line.startsWith("TOOLING_PLUGIN_CLASSPATH="))
-                .map(line -> line.substring("TOOLING_PLUGIN_CLASSPATH=".length()))
-                .toList();
+          .withProjectDir(projectDir)
+          .withArguments("printToolingPluginClasspath", "--stacktrace")
+          .withPluginClasspath()
+          .build()
+          .getOutput()
+          .lines()
+          .filter(line -> line.startsWith("TOOLING_PLUGIN_CLASSPATH="))
+          .map(line -> line.substring("TOOLING_PLUGIN_CLASSPATH=".length()))
+          .toList();
     }
 
     private static void publish(File repository, String artifactId, String version, String fileVersion,
-                                String dependsOn) throws IOException {
+      String dependsOn) throws IOException {
         File artifact = new File(repository, "org/openrewrite/gradle/tooling/" + artifactId);
         File directory = new File(artifact, version);
         assertThat(directory.mkdirs()).isTrue();
@@ -230,35 +230,35 @@ class RewriteRecipeLibraryPluginTest {
           .map(published -> "<version>" + published.getName() + "</version>")
           .collect(joining());
         Files.writeString(new File(artifact, "maven-metadata.xml").toPath(), """
-                <metadata>
-                  <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId>
-                  <versioning><versions>%s</versions></versioning>
-                </metadata>""".formatted(artifactId, versions));
+          <metadata>
+            <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId>
+            <versioning><versions>%s</versions></versioning>
+          </metadata>""".formatted(artifactId, versions));
         if (!version.equals(fileVersion)) {
             String[] timestampAndBuild = fileVersion.substring(version.length() - "SNAPSHOT".length()).split("-");
             Files.writeString(new File(directory, "maven-metadata.xml").toPath(), """
-                    <metadata>
-                      <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
-                      <versioning>
-                        <snapshot><timestamp>%s</timestamp><buildNumber>%s</buildNumber></snapshot>
-                        <snapshotVersions>
-                          <snapshotVersion><extension>jar</extension><value>%s</value></snapshotVersion>
-                          <snapshotVersion><extension>pom</extension><value>%s</value></snapshotVersion>
-                        </snapshotVersions>
-                      </versioning>
-                    </metadata>""".formatted(artifactId, version, timestampAndBuild[0], timestampAndBuild[1],
-                    fileVersion, fileVersion));
+              <metadata>
+                <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
+                <versioning>
+                  <snapshot><timestamp>%s</timestamp><buildNumber>%s</buildNumber></snapshot>
+                  <snapshotVersions>
+                    <snapshotVersion><extension>jar</extension><value>%s</value></snapshotVersion>
+                    <snapshotVersion><extension>pom</extension><value>%s</value></snapshotVersion>
+                  </snapshotVersions>
+                </versioning>
+              </metadata>""".formatted(artifactId, version, timestampAndBuild[0], timestampAndBuild[1],
+              fileVersion, fileVersion));
         }
         String dependencies = dependsOn.isEmpty() ? "" : """
-                <dependencies><dependency>
-                  <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
-                </dependency></dependencies>""".formatted(dependsOn, version);
+          <dependencies><dependency>
+            <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
+          </dependency></dependencies>""".formatted(dependsOn, version);
         Files.writeString(new File(directory, artifactId + "-" + fileVersion + ".pom").toPath(), """
-                <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
-                  %s
-                </project>""".formatted(artifactId, version, dependencies));
+          <project>
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>org.openrewrite.gradle.tooling</groupId><artifactId>%s</artifactId><version>%s</version>
+            %s
+          </project>""".formatted(artifactId, version, dependencies));
         Files.write(new File(directory, artifactId + "-" + fileVersion + ".jar").toPath(), new byte[0]);
     }
 
@@ -266,26 +266,26 @@ class RewriteRecipeLibraryPluginTest {
         writeFile(settingsFile, "rootProject.name = 'my-project'");
         //language=groovy
         writeFile(buildFile, """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library-base'
-                }
-                dependencies {
-                    %s
-                }
-                tasks.register('printTestRuntimeDependencies') {
-                    def dependencies = configurations.testRuntimeClasspath.incoming.dependencies
-                    doLast {
-                        dependencies.each { println "TEST_RUNTIME=${it.group}:${it.name}" }
-                    }
-                }
-                """.formatted(dependency));
+          plugins {
+              id 'org.openrewrite.build.recipe-library-base'
+          }
+          dependencies {
+              %s
+          }
+          tasks.register('printTestRuntimeDependencies') {
+              def dependencies = configurations.testRuntimeClasspath.incoming.dependencies
+              doLast {
+                  dependencies.each { println "TEST_RUNTIME=${it.group}:${it.name}" }
+              }
+          }
+          """.formatted(dependency));
 
         return GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("printTestRuntimeDependencies", "--stacktrace")
-                .withPluginClasspath()
-                .build()
-                .getOutput();
+          .withProjectDir(projectDir)
+          .withArguments("printTestRuntimeDependencies", "--stacktrace")
+          .withPluginClasspath()
+          .build()
+          .getOutput();
     }
 
     @Test
@@ -293,11 +293,11 @@ class RewriteRecipeLibraryPluginTest {
         writeFile(settingsFile, "rootProject.name = 'my-project'");
         //language=groovy
         writeFile(buildFile, """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library'
-                }
-                version = '1.0'
-                """);
+          plugins {
+              id 'org.openrewrite.build.recipe-library'
+          }
+          version = '1.0'
+          """);
         File gradleDir = new File(projectDir, "gradle");
         assertThat(gradleDir.mkdirs()).isTrue();
         writeFile(new File(gradleDir, "licenseHeader.txt"), "Copyright the original author or authors.");
@@ -310,35 +310,35 @@ class RewriteRecipeLibraryPluginTest {
         }
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("licenseMain", "--stacktrace")
-                .withPluginClasspath()
-                .withDebug(true)
-                .build();
+          .withProjectDir(projectDir)
+          .withArguments("licenseMain", "--stacktrace")
+          .withPluginClasspath()
+          .withDebug(true)
+          .build();
 
         assertThat(requireNonNull(result.task(":licenseMain")).getOutcome()).isIn(SUCCESS, UP_TO_DATE);
 
         File source = new File(projectDir, "src/main/java/org/example/NoHeader.java");
         assertThat(source.getParentFile().mkdirs()).isTrue();
         writeFile(source, """
-                package org.example;
+          package org.example;
 
-                class NoHeader {
-                }
-                """);
+          class NoHeader {
+          }
+          """);
 
         result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("licenseMain", "--stacktrace")
-                .withPluginClasspath()
-                .withDebug(true)
-                .buildAndFail();
+          .withProjectDir(projectDir)
+          .withArguments("licenseMain", "--stacktrace")
+          .withPluginClasspath()
+          .withDebug(true)
+          .buildAndFail();
 
         assertThat(requireNonNull(result.task(":licenseMain")).getOutcome()).isEqualTo(FAILED);
         assertThat(result.getOutput())
-                .contains("Missing header in: ")
-                .contains("NoHeader.java")
-                .doesNotContain(".json");
+          .contains("Missing header in: ")
+          .contains("NoHeader.java")
+          .doesNotContain(".json");
     }
 
     private void writeFile(File destination, String content) throws IOException {

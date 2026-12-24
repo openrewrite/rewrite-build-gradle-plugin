@@ -37,14 +37,14 @@ class BackpatchAllianceTest {
         writeRepositoriesProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories", "-PbackpatchUsername=", "-PbackpatchPassword=")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories", "-PbackpatchUsername=", "-PbackpatchPassword=")
+          .build();
 
         assertThat(result.getOutput())
-                .doesNotContain("repo:backpatch=")
-                .doesNotContain("platform:");
+          .doesNotContain("repo:backpatch=")
+          .doesNotContain("platform:");
     }
 
     @Test
@@ -52,10 +52,10 @@ class BackpatchAllianceTest {
         writeRepositoriesProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories", "-PbackpatchUsername=test-user", "-PbackpatchPassword=bpa_test-token")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories", "-PbackpatchUsername=test-user", "-PbackpatchPassword=bpa_test-token")
+          .build();
 
         String output = result.getOutput();
         assertThat(output).contains("repo:backpatch=https://backpatch.moderne.io/maven/");
@@ -69,13 +69,13 @@ class BackpatchAllianceTest {
         writeRepositoriesProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories", "-PbackpatchUsername=test-user", "-PbackpatchPassword=bpa_test-token")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories", "-PbackpatchUsername=test-user", "-PbackpatchPassword=bpa_test-token")
+          .build();
 
         assertThat(result.getOutput().lines().filter(line -> line.startsWith("platform:")))
-                .containsExactlyInAnyOrder("platform:compileClasspath", "platform:runtimeClasspath");
+          .containsExactlyInAnyOrder("platform:compileClasspath", "platform:runtimeClasspath");
     }
 
     @Test
@@ -86,27 +86,27 @@ class BackpatchAllianceTest {
             writePublishingProject(projectDir);
 
             BuildResult result = GradleRunner.create()
-                    .withProjectDir(projectDir)
-                    .withPluginClasspath()
-                    .withEnvironment(alliance.environment())
-                    .withArguments(arguments(alliance, true))
-                    .build();
+              .withProjectDir(projectDir)
+              .withPluginClasspath()
+              .withEnvironment(alliance.environment())
+              .withArguments(arguments(alliance, true))
+              .build();
 
             String pom = pom(projectDir);
             assertThat(pom)
-                    .doesNotContain("backpatch-platform")
-                    .doesNotContain("<dependencyManagement>")
-                    // Declared, at the backpatch the build resolved, and named once.
-                    .containsOnlyOnce("<artifactId>direct</artifactId>")
-                    .contains("<artifactId>direct</artifactId><version>" + BACKPATCH + "</version><scope>runtime</scope>")
-                    // Through an implementation dependency: consumers only run with it.
-                    .contains("<groupId>org.example</groupId><artifactId>lib</artifactId><version>" + BACKPATCH + "</version><scope>runtime</scope>")
-                    // Through an api dependency: consumers compile against it too.
-                    .contains("<groupId>org.example</groupId><artifactId>base</artifactId><version>" + BACKPATCH + "</version><scope>compile</scope>")
-                    .contains("<artifactId>framework</artifactId><version>1.0.0</version><scope>compile</scope>");
+              .doesNotContain("backpatch-platform")
+              .doesNotContain("<dependencyManagement>")
+              // Declared, at the backpatch the build resolved, and named once.
+              .containsOnlyOnce("<artifactId>direct</artifactId>")
+              .contains("<artifactId>direct</artifactId><version>" + BACKPATCH + "</version><scope>runtime</scope>")
+              // Through an implementation dependency: consumers only run with it.
+              .contains("<groupId>org.example</groupId><artifactId>lib</artifactId><version>" + BACKPATCH + "</version><scope>runtime</scope>")
+              // Through an api dependency: consumers compile against it too.
+              .contains("<groupId>org.example</groupId><artifactId>base</artifactId><version>" + BACKPATCH + "</version><scope>compile</scope>")
+              .contains("<artifactId>framework</artifactId><version>1.0.0</version><scope>compile</scope>");
             assertThat(result.getOutput())
-                    .contains("runtimeClasspath org.example:lib:" + BACKPATCH)
-                    .contains("testRuntimeClasspath org.example:lib:1.0.0");
+              .contains("runtimeClasspath org.example:lib:" + BACKPATCH)
+              .contains("testRuntimeClasspath org.example:lib:1.0.0");
         }
     }
 
@@ -118,17 +118,17 @@ class BackpatchAllianceTest {
             writePublishingProject(projectDir);
 
             BuildResult result = GradleRunner.create()
-                    .withProjectDir(projectDir)
-                    .withPluginClasspath()
-                    .withEnvironment(alliance.environment())
-                    .withArguments(arguments(alliance, false))
-                    .build();
+              .withProjectDir(projectDir)
+              .withPluginClasspath()
+              .withEnvironment(alliance.environment())
+              .withArguments(arguments(alliance, false))
+              .build();
 
             assertThat(pom(projectDir))
-                    .doesNotContain("-backpatch-")
-                    .doesNotContain("<artifactId>lib</artifactId>")
-                    .doesNotContain("<artifactId>base</artifactId>")
-                    .contains("<artifactId>direct</artifactId><version>1.0.0</version><scope>runtime</scope>");
+              .doesNotContain("-backpatch-")
+              .doesNotContain("<artifactId>lib</artifactId>")
+              .doesNotContain("<artifactId>base</artifactId>")
+              .contains("<artifactId>direct</artifactId><version>1.0.0</version><scope>runtime</scope>");
             assertThat(result.getOutput()).contains("runtimeClasspath org.example:lib:1.0.0");
         }
     }
@@ -148,46 +148,46 @@ class BackpatchAllianceTest {
         alliance.publish("org.example", "base", BACKPATCH);
 
         alliance.publishPom("io.moderne.backpatch", "backpatch-platform", "1",
-                "<!-- do_not_remove: published-with-gradle-metadata --><packaging>pom</packaging>");
+          "<!-- do_not_remove: published-with-gradle-metadata --><packaging>pom</packaging>");
         String constraints = """
-                [{"group": "org.example", "module": "lib", "version": {"requires": "%1$s"}},
-                 {"group": "org.example", "module": "direct", "version": {"requires": "%1$s"}},
-                 {"group": "org.example", "module": "base", "version": {"requires": "%1$s"}}]""".formatted(BACKPATCH);
+          [{"group": "org.example", "module": "lib", "version": {"requires": "%1$s"}},
+           {"group": "org.example", "module": "direct", "version": {"requires": "%1$s"}},
+           {"group": "org.example", "module": "base", "version": {"requires": "%1$s"}}]""".formatted(BACKPATCH);
         //language=json
         Files.writeString(new File(root, "io/moderne/backpatch/backpatch-platform/1/backpatch-platform-1.module").toPath(), """
-                {
-                  "formatVersion": "1.1",
-                  "component": {"group": "io.moderne.backpatch", "module": "backpatch-platform", "version": "1",
-                                "attributes": {"org.gradle.status": "release"}},
-                  "variants": [
-                    {"name": "apiElements",
-                     "attributes": {"org.gradle.category": "platform", "org.gradle.usage": "java-api"},
-                     "dependencyConstraints": %1$s},
-                    {"name": "runtimeElements",
-                     "attributes": {"org.gradle.category": "platform", "org.gradle.usage": "java-runtime"},
-                     "dependencyConstraints": %1$s}
-                  ]
-                }
-                """.formatted(constraints));
+          {
+            "formatVersion": "1.1",
+            "component": {"group": "io.moderne.backpatch", "module": "backpatch-platform", "version": "1",
+                          "attributes": {"org.gradle.status": "release"}},
+            "variants": [
+              {"name": "apiElements",
+               "attributes": {"org.gradle.category": "platform", "org.gradle.usage": "java-api"},
+               "dependencyConstraints": %1$s},
+              {"name": "runtimeElements",
+               "attributes": {"org.gradle.category": "platform", "org.gradle.usage": "java-runtime"},
+               "dependencyConstraints": %1$s}
+            ]
+          }
+          """.formatted(constraints));
     }
 
     /** A POM's dependency on an upstream release of org.example's module of that name. */
     private static String dependsOn(String module) {
         //language=xml
         return """
-                <dependencies>
-                    <dependency>
-                        <groupId>org.example</groupId>
-                        <artifactId>%s</artifactId>
-                        <version>1.0.0</version>
-                    </dependency>
-                </dependencies>
-                """.formatted(module);
+          <dependencies>
+              <dependency>
+                  <groupId>org.example</groupId>
+                  <artifactId>%s</artifactId>
+                  <version>1.0.0</version>
+              </dependency>
+          </dependencies>
+          """.formatted(module);
     }
 
     private static List<String> arguments(FakeMirror alliance, boolean credentials) {
         List<String> arguments = new ArrayList<>(List.of("generatePomFileForNebulaPublication", "printVersions",
-                "-PcodegenomeUsername=", "-PcodegenomePassword=", "-PbackpatchUrl=" + alliance.url()));
+          "-PcodegenomeUsername=", "-PcodegenomePassword=", "-PbackpatchUrl=" + alliance.url()));
         if (credentials) {
             arguments.add("-PbackpatchUsername=mirror-user");
             arguments.add("-PbackpatchPassword=mirror-token");
@@ -202,17 +202,17 @@ class BackpatchAllianceTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'backpatch-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'java-library'
-                    id 'org.openrewrite.build.recipe-repositories'
-                }
-                tasks.register('printRepositories') {
-                    def names = repositories.collect { "repo:${it.name}=${it.hasProperty('url') ? it.url : ''}" }
-                    def platforms = configurations.findAll { c -> c.extendsFrom.any { it.name == 'backpatchPlatform' } }
-                            .collect { "platform:${it.name}" }
-                    doLast { (names + platforms).each { println it } }
-                }
-                """);
+          plugins {
+              id 'java-library'
+              id 'org.openrewrite.build.recipe-repositories'
+          }
+          tasks.register('printRepositories') {
+              def names = repositories.collect { "repo:${it.name}=${it.hasProperty('url') ? it.url : ''}" }
+              def platforms = configurations.findAll { c -> c.extendsFrom.any { it.name == 'backpatchPlatform' } }
+                      .collect { "platform:${it.name}" }
+              doLast { (names + platforms).each { println it } }
+          }
+          """);
     }
 
     private static void writePublishingProject(File projectDir) throws IOException {
@@ -220,39 +220,39 @@ class BackpatchAllianceTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'backpatch-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'java-library'
-                    id 'org.openrewrite.build.recipe-repositories'
-                    id 'org.openrewrite.build.publish'
-                }
-                group = 'org.example.recipes'
-                version = '1.0.0'
-                dependencies {
-                    api 'org.example:framework:1.0.0'
-                    implementation 'org.example:app:1.0.0'
-                    implementation 'org.example:direct:1.0.0'
-                    testImplementation 'org.example:lib:1.0.0'
-                }
-                tasks.register('printVersions') {
-                    def classpaths = ['runtimeClasspath', 'testRuntimeClasspath'].collectEntries { name ->
-                        [(name): configurations.getByName(name).incoming.resolutionResult.rootComponent]
-                    }
-                    doLast {
-                        classpaths.each { name, root ->
-                            root.get().dependencies*.selected*.id*.displayName.findAll { it.startsWith('org.example:lib') }
-                                    .each { println "$name $it" }
-                            def transitive = root.get().dependencies*.selected*.dependencies.flatten()*.selected*.id*.displayName
-                            transitive.findAll { it.startsWith('org.example:lib') }.each { println "$name $it" }
-                        }
-                    }
-                }
-                """);
+          plugins {
+              id 'java-library'
+              id 'org.openrewrite.build.recipe-repositories'
+              id 'org.openrewrite.build.publish'
+          }
+          group = 'org.example.recipes'
+          version = '1.0.0'
+          dependencies {
+              api 'org.example:framework:1.0.0'
+              implementation 'org.example:app:1.0.0'
+              implementation 'org.example:direct:1.0.0'
+              testImplementation 'org.example:lib:1.0.0'
+          }
+          tasks.register('printVersions') {
+              def classpaths = ['runtimeClasspath', 'testRuntimeClasspath'].collectEntries { name ->
+                  [(name): configurations.getByName(name).incoming.resolutionResult.rootComponent]
+              }
+              doLast {
+                  classpaths.each { name, root ->
+                      root.get().dependencies*.selected*.id*.displayName.findAll { it.startsWith('org.example:lib') }
+                              .each { println "$name $it" }
+                      def transitive = root.get().dependencies*.selected*.dependencies.flatten()*.selected*.id*.displayName
+                      transitive.findAll { it.startsWith('org.example:lib') }.each { println "$name $it" }
+                  }
+              }
+          }
+          """);
     }
 
     /** The generated POM with the whitespace between its tags taken out, however each element was indented. */
     private static String pom(File projectDir) throws IOException {
         return Files.readString(new File(projectDir, "build/publications/nebula/pom-default.xml").toPath())
-                .replaceAll(">\\s+<", "><");
+          .replaceAll(">\\s+<", "><");
     }
 
     private static void writeFile(File file, String content) throws IOException {

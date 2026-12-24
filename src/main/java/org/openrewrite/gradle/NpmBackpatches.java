@@ -76,7 +76,7 @@ final class NpmBackpatches {
      * @param fixed   what takes a backpatch, as {@code name installed → backpatch}, for the build's log
      */
     record Plan(SortedMap<String, String> direct, SortedMap<String, String> swaps, SortedSet<String> bundled,
-                SortedSet<String> fixed) {
+    SortedSet<String> fixed) {
 
         boolean isEmpty() {
             return bundled.isEmpty();
@@ -107,7 +107,7 @@ final class NpmBackpatches {
         String best = null;
         for (Map.Entry<String, String> fix : fixes.entrySet()) {
             if (sameLine(fix.getKey(), installed) && compare(fix.getKey(), installed) >= 0 &&
-                (best == null || compare(fix.getValue(), best) > 0)) {
+              (best == null || compare(fix.getValue(), best) > 0)) {
                 best = fix.getValue();
             }
         }
@@ -168,7 +168,7 @@ final class NpmBackpatches {
             String at = next.pop();
             JsonNode entry = packages.path(at);
             if (entry.path("dev").asBoolean(false) || entry.path("inBundle").asBoolean(false) ||
-                entry.path("link").asBoolean(false) || !seen.add(at)) {
+              entry.path("link").asBoolean(false) || !seen.add(at)) {
                 continue;
             }
             for (String name : dependencyNames(entry, true)) {
@@ -207,7 +207,7 @@ final class NpmBackpatches {
     private static Set<String> dependencyNames(JsonNode entry, boolean peers) {
         Set<String> names = new TreeSet<>();
         for (String field : peers ? List.of("dependencies", "optionalDependencies", "peerDependencies") :
-                List.of("dependencies", "optionalDependencies")) {
+          List.of("dependencies", "optionalDependencies")) {
             entry.path(field).properties().forEach(dependency -> names.add(dependency.getKey()));
         }
         return names;
@@ -272,36 +272,36 @@ final class NpmBackpatches {
      */
     static void apply(Project project, String npmUrl, String indexUrl, String username, String password) {
         TaskProvider<NpmBackpatchesTask> backpatches = project.getTasks().register("npmBackpatches",
-                NpmBackpatchesTask.class, task -> {
-                    task.setDescription("Bundles the Moderne Backpatch Alliance's npm backpatches that the package's " +
-                                        "production dependencies take");
-                    task.getPackageJson().fileProvider(project.provider(() -> packageJson(project)));
-                    task.getLockfile().fileProvider(project.provider(() -> {
-                        File lockfile = new File(npmProjectDir(project), "package-lock.json");
-                        return lockfile.isFile() ? lockfile : null;
-                    }));
-                    task.getIndexUrl().set(indexUrl);
-                    task.getNpmUrl().set(npmUrl);
-                    task.getUsername().set(username);
-                    task.getPassword().set(password);
-                    task.getOwnScopes().set(OWN_SCOPES);
-                    task.getOutputDirectory().set(project.getLayout().getBuildDirectory().dir("npm-backpatches"));
-                    // npmVersion stamps the package.json packed; npmInstall's outputs include the lockfile. By name, so
-                    // that no other task is created: matching on the tasks themselves creates every task registered,
-                    // nebula.release's finalSetup among them, whose configuration sets every project's status to
-                    // release, and a snapshot's verifyPublicationReport then refuses its snapshot dependencies.
-                    task.dependsOn((Callable<List<TaskProvider<Task>>>) () -> Stream.of("npmVersion", "npmInstall")
-                            .filter(project.getTasks().getNames()::contains)
-                            .map(name -> project.getTasks().named(name))
-                            .toList());
-                });
+          NpmBackpatchesTask.class, task -> {
+              task.setDescription("Bundles the Moderne Backpatch Alliance's npm backpatches that the package's " +
+                "production dependencies take");
+              task.getPackageJson().fileProvider(project.provider(() -> packageJson(project)));
+              task.getLockfile().fileProvider(project.provider(() -> {
+                  File lockfile = new File(npmProjectDir(project), "package-lock.json");
+                  return lockfile.isFile() ? lockfile : null;
+              }));
+              task.getIndexUrl().set(indexUrl);
+              task.getNpmUrl().set(npmUrl);
+              task.getUsername().set(username);
+              task.getPassword().set(password);
+              task.getOwnScopes().set(OWN_SCOPES);
+              task.getOutputDirectory().set(project.getLayout().getBuildDirectory().dir("npm-backpatches"));
+              // npmVersion stamps the package.json packed; npmInstall's outputs include the lockfile. By name, so
+              // that no other task is created: matching on the tasks themselves creates every task registered,
+              // nebula.release's finalSetup among them, whose configuration sets every project's status to
+              // release, and a snapshot's verifyPublicationReport then refuses its snapshot dependencies.
+              task.dependsOn((Callable<List<TaskProvider<Task>>>) () -> Stream.of("npmVersion", "npmInstall")
+                .filter(project.getTasks().getNames()::contains)
+                .map(name -> project.getTasks().named(name))
+                .toList());
+          });
         project.getTasks().withType(Tar.class).configureEach(tar -> {
             if (!"npmPack".equals(tar.getName())) {
                 return;
             }
             tar.dependsOn(backpatches);
             tar.from(backpatches.flatMap(NpmBackpatchesTask::getOutputDirectory),
-                    spec -> spec.include("package/node_modules/**"));
+              spec -> spec.include("package/node_modules/**"));
             // eachFile, since filesMatching matches a file's path in its source rather than in the package.
             tar.eachFile(details -> {
                 if (!"package/package.json".equals(details.getPath())) {
@@ -311,7 +311,7 @@ final class NpmBackpatches {
                 if (rewritten.isFile()) {
                     try {
                         details.filter(Map.of("content", Files.readString(rewritten.toPath())),
-                                NpmBackpatchesTask.Replace.class);
+                          NpmBackpatchesTask.Replace.class);
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }

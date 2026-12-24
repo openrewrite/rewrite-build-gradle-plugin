@@ -34,12 +34,12 @@ class RewriteRootProjectPluginTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'my-project'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'org.openrewrite.build.recipe-library'
-                }
-                group = 'org.openrewrite'
-                version = '1.0'
-                """);
+          plugins {
+              id 'org.openrewrite.build.recipe-library'
+          }
+          group = 'org.openrewrite'
+          version = '1.0'
+          """);
 
         assertThat(publishDryRun()).doesNotContain("SonatypeRepository");
     }
@@ -47,26 +47,26 @@ class RewriteRootProjectPluginTest {
     @Test
     void languageLibrariesDoNotPublishToMavenCentral() throws IOException {
         writeFile(new File(projectDir, "settings.gradle"), """
-                rootProject.name = 'my-project'
-                include 'lang'
-                """);
+          rootProject.name = 'my-project'
+          include 'lang'
+          """);
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'org.openrewrite.build.root'
-                }
-                allprojects {
-                    group = 'org.openrewrite'
-                    version = '1.0'
-                }
-                """);
+          plugins {
+              id 'org.openrewrite.build.root'
+          }
+          allprojects {
+              group = 'org.openrewrite'
+              version = '1.0'
+          }
+          """);
         assertThat(new File(projectDir, "lang").mkdirs()).isTrue();
         //language=groovy
         writeFile(new File(projectDir, "lang/build.gradle"), """
-                plugins {
-                    id 'org.openrewrite.build.language-library'
-                }
-                """);
+          plugins {
+              id 'org.openrewrite.build.language-library'
+          }
+          """);
 
         String output = publishDryRun();
         assertThat(output).contains(":lang:publish");
@@ -75,11 +75,11 @@ class RewriteRootProjectPluginTest {
 
     private String publishDryRun() {
         return GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withArguments("publish", "--dry-run")
-                .withPluginClasspath()
-                .build()
-                .getOutput();
+          .withProjectDir(projectDir)
+          .withArguments("publish", "--dry-run")
+          .withPluginClasspath()
+          .build()
+          .getOutput();
     }
 
     private static void writeFile(File file, String content) throws IOException {

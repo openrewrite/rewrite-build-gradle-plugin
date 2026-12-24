@@ -90,7 +90,7 @@ public final class ProofPinWriter implements UnaryOperator<byte[]> {
 
         @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
-                                         String[] exceptions) {
+          String[] exceptions) {
             return new MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature, exceptions)) {
                 @Override
                 public void visitLineNumber(int line, Label start) {
@@ -99,7 +99,7 @@ public final class ProofPinWriter implements UnaryOperator<byte[]> {
 
                 @Override
                 public void visitLocalVariable(String name, String descriptor, String signature, Label start,
-                                               Label end, int index) {
+                  Label end, int index) {
                     // LocalVariableTable and LocalVariableTypeTable
                 }
 

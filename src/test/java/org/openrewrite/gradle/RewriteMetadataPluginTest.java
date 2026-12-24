@@ -93,7 +93,7 @@ class RewriteMetadataPluginTest {
     }
 
     private record Provenance(TaskOutcome outcome, String manifestVersion, String propertiesVersion,
-                              String buildDateUtc) {
+    String buildDateUtc) {
     }
 
     private Provenance shadowJar(String version) throws Exception {
@@ -119,7 +119,7 @@ class RewriteMetadataPluginTest {
             // META-INF/<module>.properties carries the same field set, so it has to track the build too
             Properties properties = new Properties();
             try (InputStream in = jarFile.getInputStream(
-              requireNonNull(jarFile.getEntry("META-INF/metadata.properties")))) {
+                   requireNonNull(jarFile.getEntry("META-INF/metadata.properties")))) {
                 properties.load(in);
             }
             return new Provenance(

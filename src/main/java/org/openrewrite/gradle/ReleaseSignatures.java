@@ -58,8 +58,8 @@ final class ReleaseSignatures {
     static final String BUNDLE_EXTENSION = "jar.intoto.jsonl";
 
     private static final ObjectMapper JSON = JsonMapper.builder()
-            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .build();
+      .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+      .build();
 
     private ReleaseSignatures() {
     }
@@ -103,7 +103,7 @@ final class ReleaseSignatures {
 
         PublicKey publicKey() {
             String body = pem.replace("-----BEGIN PUBLIC KEY-----", "").replace("-----END PUBLIC KEY-----", "")
-                    .replaceAll("\\s", "");
+              .replaceAll("\\s", "");
             try {
                 return KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(body)));
             } catch (GeneralSecurityException | IllegalArgumentException e) {
@@ -140,7 +140,7 @@ final class ReleaseSignatures {
         List<String> lines = Files.readAllLines(bundle, StandardCharsets.UTF_8).stream().filter(l -> !l.isBlank()).toList();
         if (lines.size() != statements.size()) {
             problems.add("the bundle has " + lines.size() + " envelope(s), and the JAR's index lists " + statements.size() +
-                         " law(s)");
+              " law(s)");
             return problems;
         }
         for (int i = 0; i < lines.size(); i++) {
@@ -171,18 +171,18 @@ final class ReleaseSignatures {
             JsonNode carried = statements.get(i);
             JsonNode subject = signed.path("subject");
             if (!subject.isArray() || subject.size() != 1 || !coordinate.equals(subject.get(0).path("name").asText()) ||
-                !jarSha256.equals(subject.get(0).path("digest").path("sha256").asText())) {
+              !jarSha256.equals(subject.get(0).path("digest").path("sha256").asText())) {
                 problems.add(where + " is about " + subject + ", not " + coordinate + " with the SHA-256 " + jarSha256);
             }
             if (!carried.path("_type").equals(signed.path("_type")) ||
-                !carried.path("predicateType").equals(signed.path("predicateType")) ||
-                !carried.path("predicate").equals(signed.path("predicate"))) {
+              !carried.path("predicateType").equals(signed.path("predicateType")) ||
+              !carried.path("predicate").equals(signed.path("predicate"))) {
                 problems.add(where + " signs another statement than the JAR carries for " +
-                             carried.path("predicate").path("evidence").path("recipe").asText());
+                  carried.path("predicate").path("evidence").path("recipe").asText());
             }
             if (!RecipeLaws.PREDICATE_TYPE.equals(signed.path("predicateType").asText())) {
                 problems.add(where + " signs a statement of the predicate type " + signed.path("predicateType") +
-                             ", not " + RecipeLaws.PREDICATE_TYPE);
+                  ", not " + RecipeLaws.PREDICATE_TYPE);
             }
         }
         return problems;
@@ -246,7 +246,7 @@ final class ReleaseSignatures {
             try (InputStream in = zip.getInputStream(entry)) {
                 JsonNode index = JSON.readTree(in);
                 return RecipeLaws.isEarlierShape(index) ? Carried.EARLIER_PROOFS :
-                        RecipeLaws.listsLaws(index) ? Carried.LAWS : Carried.NOTHING;
+                  RecipeLaws.listsLaws(index) ? Carried.LAWS : Carried.NOTHING;
             }
         } catch (IOException e) {
             return Carried.NOTHING;
@@ -275,7 +275,7 @@ final class ReleaseSignatures {
      */
     private static byte[] decode(String text) {
         return text.indexOf('-') >= 0 || text.indexOf('_') >= 0 ? Base64.getUrlDecoder().decode(text) :
-                Base64.getDecoder().decode(text);
+          Base64.getDecoder().decode(text);
     }
 
     static String sha256(byte[] bytes) {

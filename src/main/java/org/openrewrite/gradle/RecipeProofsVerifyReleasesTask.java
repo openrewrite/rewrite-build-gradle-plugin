@@ -120,11 +120,11 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
         }
         if (keys.isEmpty()) {
             getLogger().info("No key is trusted (recipeProofs.trustModerneKeys is false and no trustedKey is named), so " +
-                             "the signatures of released recipe JARs are not checked");
+              "the signatures of released recipe JARs are not checked");
             return;
         }
         getLogger().info("Trusting {} key(s): {}", keys.size(),
-                keys.stream().map(ReleaseSignatures.TrustedKey::id).toList());
+          keys.stream().map(ReleaseSignatures.TrustedKey::id).toList());
         Map<ComponentIdentifier, ResolvedArtifactResult> beside = new HashMap<>();
         for (ResolvedArtifactResult envelope : getEnvelopes().get()) {
             beside.put(envelope.getId().getComponentIdentifier(), envelope);
@@ -139,7 +139,7 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
             ReleaseSignatures.Carried carried = ReleaseSignatures.carried(jar.getFile().toPath());
             if (carried == ReleaseSignatures.Carried.EARLIER_PROOFS) {
                 getLogger().info("{} carries recipe proofs of an earlier shape (its index.json has a format field), " +
-                                 "whose signatures this plugin does not check", coordinate);
+                  "whose signatures this plugin does not check", coordinate);
                 continue;
             }
             if (carried != ReleaseSignatures.Carried.LAWS) {
@@ -167,12 +167,12 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
                 verified++;
             } else {
                 problems.add("The signatures of " + coordinate + " do not verify, as " + from + ":\n  - " +
-                             String.join("\n  - ", wrong));
+                  String.join("\n  - ", wrong));
             }
         }
         if (!problems.isEmpty()) {
             throw new GradleException(String.join("\n\n", problems) + "\n\nDo not rely on the proofs these " +
-                                      "releases carry, and tell Moderne, which signs recipe releases.");
+              "releases carry, and tell Moderne, which signs recipe releases.");
         }
         getLogger().lifecycle("{} released recipe JAR(s) carry proofs that Moderne signed", verified);
     }
@@ -190,20 +190,20 @@ public abstract class RecipeProofsVerifyReleasesTask extends DefaultTask {
             base = URI.create(base + "/");
         }
         URI uri = base.resolve(module.getGroup().replace('.', '/') + "/" + module.getModule() + "/" + module.getVersion() +
-                               "/" + name);
+          "/" + name);
         byte[] body;
         try {
             if ("file".equals(uri.getScheme())) {
                 body = Files.readAllBytes(Path.of(uri));
             } else {
                 HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-                        .followRedirects(HttpClient.Redirect.NORMAL).build();
+                  .followRedirects(HttpClient.Redirect.NORMAL).build();
                 HttpResponse<byte[]> response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).GET()
-                        .build(), HttpResponse.BodyHandlers.ofByteArray());
+                  .build(), HttpResponse.BodyHandlers.ofByteArray());
                 if (response.statusCode() != 200) {
                     if (response.statusCode() != 404) {
                         getLogger().warn("{} answered {}; checking the signatures beside the JAR instead", uri,
-                                response.statusCode());
+                          response.statusCode());
                     }
                     return null;
                 }

@@ -92,14 +92,14 @@ public abstract class RecipeMarketplaceCsvValidateCompletenessTask extends Defau
         try (RecipeClassLoader classLoader = new RecipeClassLoader(recipeJarPath, classpath)) {
             // Scanning only the recipe JAR, not its dependencies, limits validation to the recipes it provides
             validation = new RecipeMarketplaceCompletenessValidator().validate(
-                    new RecipeMarketplaceReader().fromCsv(csvPath),
-                    Environment.builder().scanJar(recipeJarPath, classpath, classLoader).build());
+              new RecipeMarketplaceReader().fromCsv(csvPath),
+              Environment.builder().scanJar(recipeJarPath, classpath, classLoader).build());
         }
 
         if (validation.isInvalid()) {
             Map<String, List<Validated.Invalid<RecipeMarketplace>>> byMessage = validation.failures().stream()
-                    .sorted(comparing(Validated.Invalid::getProperty))
-                    .collect(groupingBy(Validated.Invalid::getMessage));
+              .sorted(comparing(Validated.Invalid::getProperty))
+              .collect(groupingBy(Validated.Invalid::getMessage));
 
             StringBuilder errorMessage = new StringBuilder();
             for (Map.Entry<String, List<Validated.Invalid<RecipeMarketplace>>> entry : byMessage.entrySet()) {
@@ -121,10 +121,10 @@ public abstract class RecipeMarketplaceCsvValidateCompletenessTask extends Defau
 
     private List<Path> runtimeClasspathJars() {
         return getRuntimeClasspath()
-                .getFiles()
-                .stream()
-                .map(File::toPath)
-                .filter(path -> path.toString().endsWith(".jar")) // Exclude build output directories
-                .collect(toList());
+          .getFiles()
+          .stream()
+          .map(File::toPath)
+          .filter(path -> path.toString().endsWith(".jar")) // Exclude build output directories
+          .collect(toList());
     }
 }

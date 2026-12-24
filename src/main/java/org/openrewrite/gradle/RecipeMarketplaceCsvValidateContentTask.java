@@ -78,7 +78,7 @@ public abstract class RecipeMarketplaceCsvValidateContentTask extends DefaultTas
             List<Validated.Invalid<RecipeMarketplace>> failures = validation.failures();
             StringBuilder errorMessage = new StringBuilder();
             errorMessage.append(failures.size())
-                    .append(" content error(s):\n");
+              .append(" content error(s):\n");
 
             for (Validated.Invalid<RecipeMarketplace> failure : failures) {
                 errorMessage.append("  - ").append(failure.getProperty()).append(": ").append(failure.getMessage()).append("\n");

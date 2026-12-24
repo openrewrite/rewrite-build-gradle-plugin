@@ -33,7 +33,7 @@ public class RewriteShadowPlugin implements Plugin<Project> {
         project.getPlugins().apply(ShadowPlugin.class);
 
         project.getTasks().named("jar", Jar.class, task ->
-                task.setEnabled(false));
+          task.setEnabled(false));
 
         project.getTasks().withType(ShadowJar.class).configureEach(task -> {
             task.getConfigurations().set(singletonList(project.getConfigurations().getByName("compileClasspath")));

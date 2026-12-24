@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit;
 public class RewriteJavaPlugin implements Plugin<Project> {
 
     private static final Attribute<String> CONFIGURATION_ORIGIN_ATTRIBUTE =
-            Attribute.of("org.openrewrite.configuration.origin", String.class);
+      Attribute.of("org.openrewrite.configuration.origin", String.class);
 
     private static final int JUNIT_BOM_THRESHOLD = 17;
     private static final String JUNIT5_BOM_VERSION = "5.+";
@@ -65,7 +65,7 @@ public class RewriteJavaPlugin implements Plugin<Project> {
         // Fix Gradle 9.0+ configuration attribute conflicts between archives and signatures
         // If the archives configuration is removed, we need to also remove this attribute addition
         project.getConfigurations().named("archives", config ->
-            config.getAttributes().attribute(CONFIGURATION_ORIGIN_ATTRIBUTE, "java-plugin"));
+          config.getAttributes().attribute(CONFIGURATION_ORIGIN_ATTRIBUTE, "java-plugin"));
 
         project.getConfigurations().all(config -> {
             config.getResolutionStrategy().cacheChangingModulesFor(0, TimeUnit.SECONDS);
@@ -80,10 +80,10 @@ public class RewriteJavaPlugin implements Plugin<Project> {
         });
 
         project.getExtensions().configure(JavaPluginExtension.class, java ->
-                java.toolchain(toolchain -> toolchain.getLanguageVersion().set(JavaLanguageVersion.of(25))));
+          java.toolchain(toolchain -> toolchain.getLanguageVersion().set(JavaLanguageVersion.of(25))));
 
         project.getConfigurations().all(config -> config.resolutionStrategy(strategy ->
-                strategy.cacheDynamicVersionsFor(0, "seconds")));
+          strategy.cacheDynamicVersionsFor(0, "seconds")));
 
         project.getDependencies().getComponents().all(PreReleaseStatusRule.class);
 
@@ -92,11 +92,11 @@ public class RewriteJavaPlugin implements Plugin<Project> {
         configureTesting(project);
 
         project.getTasks().withType(Javadoc.class).configureEach(task ->
-            task.options(opt -> {
-                ((CoreJavadocOptions) opt)
-                        .addStringOption("Xdoclint:none", "-quiet");
-                opt.encoding("UTF-8");
-            }));
+          task.options(opt -> {
+              ((CoreJavadocOptions) opt)
+                .addStringOption("Xdoclint:none", "-quiet");
+              opt.encoding("UTF-8");
+          }));
 
         // Work around build error relating to an IntelliJ file named classpath.index that is locally being included
         // multiple times within our jars. Unclear why this is happening, but it would not affect CI so working around for now
@@ -130,13 +130,13 @@ public class RewriteJavaPlugin implements Plugin<Project> {
             task.getOptions().getCompilerArgs().add("-parameters");
             task.getOptions().setFork(true);
             task.getOptions().getForkOptions().getJvmArgumentProviders().add(new AllowSunMiscUnsafe(
-                    task.getJavaCompiler().map(compiler -> compiler.getMetadata().getLanguageVersion().asInt())));
+              task.getJavaCompiler().map(compiler -> compiler.getMetadata().getLanguageVersion().asInt())));
         });
     }
 
     private static String pickBomVersion(Project project) {
         JavaLanguageVersion v = project.getExtensions().getByType(JavaPluginExtension.class)
-                .getToolchain().getLanguageVersion().getOrNull();
+          .getToolchain().getLanguageVersion().getOrNull();
         int targetJvm = v != null ? v.asInt() : Runtime.version().feature();
         return targetJvm >= JUNIT_BOM_THRESHOLD ? JUNIT6_BOM_VERSION : JUNIT5_BOM_VERSION;
     }
@@ -147,12 +147,12 @@ public class RewriteJavaPlugin implements Plugin<Project> {
         // so build-script toolchain overrides (e.g. rewrite-java-8 pinning to 8) have applied
         // by the time we pick a BOM line — no afterEvaluate required.
         project.getExtensions().configure(TestingExtension.class, testing ->
-                testing.getSuites().withType(JvmTestSuite.class).configureEach(suite -> {
-                    String implName = suite.getSources().getImplementationConfigurationName();
-                    project.getDependencies().addProvider(implName,
-                            project.provider(() -> project.getDependencies().platform(
-                                    "org.junit:junit-bom:" + pickBomVersion(project))));
-                }));
+          testing.getSuites().withType(JvmTestSuite.class).configureEach(suite -> {
+              String implName = suite.getSources().getImplementationConfigurationName();
+              project.getDependencies().addProvider(implName,
+                project.provider(() -> project.getDependencies().platform(
+                  "org.junit:junit-bom:" + pickBomVersion(project))));
+          }));
 
         project.getPlugins().apply(TestRetryPlugin.class);
         boolean ci = System.getenv("CI") != null;
@@ -162,7 +162,7 @@ public class RewriteJavaPlugin implements Plugin<Project> {
         // -Dorg.openrewrite.test.failOnUnneededOptOuts=all on the command line sets the property for Gradle alone, and
         // rewrite-test reads it in the test JVM
         String optOutsToCheck = project.getProviders()
-                .systemProperty("org.openrewrite.test.failOnUnneededOptOuts").getOrNull();
+          .systemProperty("org.openrewrite.test.failOnUnneededOptOuts").getOrNull();
 
         project.getTasks().withType(Test.class).configureEach(task -> {
             // The same variables CI sets, so local test runs resolve through the mirror rather than Maven Central
@@ -197,11 +197,11 @@ public class RewriteJavaPlugin implements Plugin<Project> {
                 task.systemProperty("org.openrewrite.test.failOnUnneededOptOuts", optOutsToCheck);
             }
             task.jvmArgs(
-                    "-XX:+UnlockDiagnosticVMOptions",
-                    "-XX:+ShowHiddenFrames"
+              "-XX:+UnlockDiagnosticVMOptions",
+              "-XX:+ShowHiddenFrames"
             );
             task.getJvmArgumentProviders().add(new AllowSunMiscUnsafe(
-                    task.getJavaLauncher().map(launcher -> launcher.getMetadata().getLanguageVersion().asInt())));
+              task.getJavaLauncher().map(launcher -> launcher.getMetadata().getLanguageVersion().asInt())));
 
             TestLoggingContainer log = task.getTestLogging();
             log.setShowExceptions(true);

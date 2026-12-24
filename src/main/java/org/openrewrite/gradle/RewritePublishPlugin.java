@@ -40,7 +40,7 @@ import org.w3c.dom.Node;
 public class RewritePublishPlugin implements Plugin<Project> {
 
     private static final Attribute<String> CONFIGURATION_ORIGIN_ATTRIBUTE =
-            Attribute.of("org.openrewrite.configuration.origin", String.class);
+      Attribute.of("org.openrewrite.configuration.origin", String.class);
 
     @Override
     public void apply(Project project) {
@@ -56,23 +56,23 @@ public class RewritePublishPlugin implements Plugin<Project> {
         // Fix Gradle 9.0+ configuration attribute conflicts between archives and signatures
         // If the signatures configuration is removed, we need to also remove this attribute addition
         project.getConfigurations().named("signatures", config ->
-            config.getAttributes().attribute(CONFIGURATION_ORIGIN_ATTRIBUTE, "signing-plugin"));
+          config.getAttributes().attribute(CONFIGURATION_ORIGIN_ATTRIBUTE, "signing-plugin"));
 
         // This plugin does not do anything if the shadow plugin is not applied, so it is safe to always apply it
         project.getPlugins().apply(MavenShadowPublishPlugin.class);
 
         project.getTasks().withType(GenerateModuleMetadata.class).configureEach(task ->
-                task.setEnabled(false));
+          task.setEnabled(false));
 
         project.getExtensions().configure(SigningExtension.class, ext -> {
             ext.setRequired(!project.getVersion().toString().endsWith("SNAPSHOT") || project.hasProperty("forceSigning"));
             ext.useInMemoryPgpKeys(
-                    (String) project.findProperty("signingKey"),
-                    (String) project.findProperty("signingPassword"));
+              (String) project.findProperty("signingKey"),
+              (String) project.findProperty("signingPassword"));
             ext.sign(project.getExtensions()
-                    .getByType(PublishingExtension.class)
-                    .getPublications()
-                    .findByName("nebula"));
+              .getByType(PublishingExtension.class)
+              .getPublications()
+              .findByName("nebula"));
         });
 
         ConfigurationContainer configurations = project.getConfigurations();
@@ -87,42 +87,42 @@ public class RewritePublishPlugin implements Plugin<Project> {
         }
 
         project.getExtensions().configure(PublishingExtension.class, ext ->
-                ext.getPublications().named("nebula", MavenPublication.class, pub -> {
-                    pub.suppressPomMetadataWarningsFor("runtimeElements");
+          ext.getPublications().named("nebula", MavenPublication.class, pub -> {
+              pub.suppressPomMetadataWarningsFor("runtimeElements");
 
-                    pub.pom(pom -> pom.withXml(xml -> {
-                        for(int i = 0; i < xml.asElement().getChildNodes().getLength(); i++) {
-                            Node node = xml.asElement().getChildNodes().item(i);
-                            if (node.getNodeType() == Node.ELEMENT_NODE && "dependencies".equals(node.getNodeName())) {
-                                Element dependencies = (Element) node;
-                                Document owner = dependencies.getOwnerDocument();
-                                for (ResolvedDependency providedDep : provided.getResolvedConfiguration().getFirstLevelModuleDependencies()) {
-                                    Element dependencyElement = dependencies.getOwnerDocument().createElement("dependency");
-                                    Element groupId = owner.createElement("groupId");
-                                    groupId.setTextContent(providedDep.getModuleGroup());
-                                    dependencyElement.appendChild(groupId);
-                                    Element artifactId = owner.createElement("artifactId");
-                                    artifactId.setTextContent(providedDep.getModuleName());
-                                    dependencyElement.appendChild(artifactId);
-                                    Element version = owner.createElement("version");
-                                    version.setTextContent(providedDep.getModuleVersion());
-                                    dependencyElement.appendChild(version);
-                                    Element scope = owner.createElement("scope");
-                                    scope.setTextContent("provided");
-                                    dependencyElement.appendChild(scope);
-                                    dependencies.appendChild(dependencyElement);
-                                }
-                                break;
-                            }
-                        }
-                        // Looked up here, since the Java plugin may make them after this one is applied.
-                        Configuration compileClasspath = configurations.findByName("compileClasspath");
-                        Configuration runtimeClasspath = configurations.findByName("runtimeClasspath");
-                        if (compileClasspath != null && runtimeClasspath != null) {
-                            BackpatchAlliance.nameBackpatches(xml.asElement(), compileClasspath, runtimeClasspath);
-                        }
-                    }));
-                })
+              pub.pom(pom -> pom.withXml(xml -> {
+                  for (int i = 0; i < xml.asElement().getChildNodes().getLength(); i++) {
+                      Node node = xml.asElement().getChildNodes().item(i);
+                      if (node.getNodeType() == Node.ELEMENT_NODE && "dependencies".equals(node.getNodeName())) {
+                          Element dependencies = (Element) node;
+                          Document owner = dependencies.getOwnerDocument();
+                          for (ResolvedDependency providedDep : provided.getResolvedConfiguration().getFirstLevelModuleDependencies()) {
+                              Element dependencyElement = dependencies.getOwnerDocument().createElement("dependency");
+                              Element groupId = owner.createElement("groupId");
+                              groupId.setTextContent(providedDep.getModuleGroup());
+                              dependencyElement.appendChild(groupId);
+                              Element artifactId = owner.createElement("artifactId");
+                              artifactId.setTextContent(providedDep.getModuleName());
+                              dependencyElement.appendChild(artifactId);
+                              Element version = owner.createElement("version");
+                              version.setTextContent(providedDep.getModuleVersion());
+                              dependencyElement.appendChild(version);
+                              Element scope = owner.createElement("scope");
+                              scope.setTextContent("provided");
+                              dependencyElement.appendChild(scope);
+                              dependencies.appendChild(dependencyElement);
+                          }
+                          break;
+                      }
+                  }
+                  // Looked up here, since the Java plugin may make them after this one is applied.
+                  Configuration compileClasspath = configurations.findByName("compileClasspath");
+                  Configuration runtimeClasspath = configurations.findByName("runtimeClasspath");
+                  if (compileClasspath != null && runtimeClasspath != null) {
+                      BackpatchAlliance.nameBackpatches(xml.asElement(), compileClasspath, runtimeClasspath);
+                  }
+              }));
+          })
         );
     }
 }

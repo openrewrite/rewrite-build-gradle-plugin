@@ -117,8 +117,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
 
         if (!problems.isEmpty()) {
             throw new GradleException(String.join("\n\n", problems) + "\n\nMaintainers at Moderne regenerate " +
-                                      "recipe proof conclusions: say on the pull request that this check failed, " +
-                                      "and one of them will push the regenerated files to it.");
+              "recipe proof conclusions: say on the pull request that this check failed, " +
+              "and one of them will push the regenerated files to it.");
         }
         getLogger().info("{} recipe law(s) match their recipes' classes and tests", pins.size());
     }
@@ -138,15 +138,15 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         RecipeLaws read = RecipeLaws.read(proofs);
         if (read.earlierShape()) {
             problems.add(display + " has a format field, as the recipe proofs of earlier releases do. This plugin " +
-                         "reads only recipe laws: an index.json without a format that lists, for each recipe, an " +
-                         "in-toto statement <recipe>" + RecipeLaws.STATEMENT + " of the predicate type " +
-                         RecipeLaws.PREDICATE_TYPE + ". The files in " + display(projectDirectory, proofs) +
-                         " must be regenerated.");
+              "reads only recipe laws: an index.json without a format that lists, for each recipe, an " +
+              "in-toto statement <recipe>" + RecipeLaws.STATEMENT + " of the predicate type " +
+              RecipeLaws.PREDICATE_TYPE + ". The files in " + display(projectDirectory, proofs) +
+              " must be regenerated.");
             return pins;
         }
         if (!read.indexProblems().isEmpty()) {
             problems.add(display + " does not match the files beside it:\n  - " +
-                         String.join("\n  - ", read.indexProblems()) + "\nThe files must be regenerated together.");
+              String.join("\n  - ", read.indexProblems()) + "\nThe files must be regenerated together.");
         }
         for (RecipeLaws.Law law : read.laws()) {
             String file = display(projectDirectory, law.statement());
@@ -165,12 +165,12 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
     }
 
     private static void checkPins(Pin pin, ZipFile jar, UnaryOperator<byte[]> writer, Path projectDirectory,
-                                  List<String> problems) throws IOException {
+      List<String> problems) throws IOException {
         String display = display(projectDirectory, pin.file());
         if (!pin.madeAsThisPluginPins()) {
             problems.add(display + " pins " + pin.recipe() + " with " + pin.madeWith() + ", but this plugin pins " +
-                         "with " + Pin.describe(ProofPin.ASM, ProofPin.PARSING_OPTIONS, ProofPin.WRITER_FLAGS,
-                    ProofPin.REMOVED_ATTRIBUTES) + ". The statement of the law and its evidence must be regenerated.");
+              "with " + Pin.describe(ProofPin.ASM, ProofPin.PARSING_OPTIONS, ProofPin.WRITER_FLAGS,
+              ProofPin.REMOVED_ATTRIBUTES) + ". The statement of the law and its evidence must be regenerated.");
             return;
         }
 
@@ -189,8 +189,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         }
         if (!changes.isEmpty()) {
             problems.add("The proof conclusion of " + pin.recipe() + " no longer matches the recipe:\n  - " +
-                         String.join("\n  - ", changes) + "\nThe statement of the law and its evidence in " + display +
-                         " must be regenerated.");
+              String.join("\n  - ", changes) + "\nThe statement of the law and its evidence in " + display +
+              " must be regenerated.");
         }
     }
 
@@ -210,7 +210,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             return pinned.path() + " cannot be pinned with " + ProofPin.ASM + ": " + e.getMessage();
         }
         return pin.equals(pinned.sha256()) ? null :
-                pinned.path() + " changed: its pin was " + pinned.sha256() + " and is now " + pin;
+          pinned.path() + " changed: its pin was " + pinned.sha256() + " and is now " + pin;
     }
 
     private static @Nullable String testChange(Pinned pinned, Path projectDirectory) throws IOException {
@@ -220,7 +220,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
         }
         String sha256 = ProofPin.textSha256(Files.readAllBytes(file));
         return sha256.equals(pinned.sha256()) ? null :
-                pinned.path() + " changed: its SHA-256 was " + pinned.sha256() + " and is now " + sha256;
+          pinned.path() + " changed: its SHA-256 was " + pinned.sha256() + " and is now " + sha256;
     }
 
     private static String display(Path projectDirectory, Path file) {
@@ -231,7 +231,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
      * The plugin's pin a law's statement carries at {@value RecipeLaws#PIN_PATH}.
      */
     private record Pin(Path file, String recipe, String asm, int parsingOptions, int writerFlags,
-                       List<String> removedAttributes, List<Pinned> classes, List<Pinned> tests) {
+    List<String> removedAttributes, List<Pinned> classes, List<Pinned> tests) {
 
         static Pin parse(Path file, String recipe, JsonNode pin) throws Malformed {
             String pinPath = RecipeLaws.PIN_PATH;
@@ -248,7 +248,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             for (JsonNode attribute : Json.array(pin, pinPath, "removedAttributes")) {
                 if (!attribute.isTextual()) {
                     throw new Malformed("has something other than an attribute name at " + pinPath +
-                                        ".removedAttributes[" + i + "]");
+                      ".removedAttributes[" + i + "]");
                 }
                 removed.add(attribute.asText());
                 i++;
@@ -264,19 +264,19 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             for (Pinned pinned : tests) {
                 if (!isRelative(pinned.path())) {
                     throw new Malformed("pins the test source " + pinned.path() + ", which is not a normalized " +
-                                        "path relative to the project directory");
+                      "path relative to the project directory");
                 }
             }
 
             return new Pin(file, recipe, Json.text(pin, pinPath, "asm"), Json.integer(pin, pinPath, "parsingOptions"),
-                    Json.integer(pin, pinPath, "writerFlags"), removed, classes, tests);
+              Json.integer(pin, pinPath, "writerFlags"), removed, classes, tests);
         }
 
         private static boolean isRelative(String path) {
             try {
                 Path test = Path.of(path);
                 return !test.isAbsolute() && test.normalize().equals(test) && !test.startsWith("..") &&
-                       !path.isEmpty();
+                  !path.isEmpty();
             } catch (InvalidPathException e) {
                 return false;
             }
@@ -284,10 +284,10 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
 
         boolean madeAsThisPluginPins() {
             return ProofPin.ASM.equals(asm) &&
-                   parsingOptions == ProofPin.PARSING_OPTIONS &&
-                   writerFlags == ProofPin.WRITER_FLAGS &&
-                   removedAttributes.size() == ProofPin.REMOVED_ATTRIBUTES.size() &&
-                   Set.copyOf(removedAttributes).equals(Set.copyOf(ProofPin.REMOVED_ATTRIBUTES));
+              parsingOptions == ProofPin.PARSING_OPTIONS &&
+              writerFlags == ProofPin.WRITER_FLAGS &&
+              removedAttributes.size() == ProofPin.REMOVED_ATTRIBUTES.size() &&
+              Set.copyOf(removedAttributes).equals(Set.copyOf(ProofPin.REMOVED_ATTRIBUTES));
         }
 
         String madeWith() {
@@ -296,8 +296,8 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
 
         static String describe(String asm, int parsingOptions, int writerFlags, List<String> removedAttributes) {
             return asm + ", ClassReader parsing options " + parsingOptions + " and ClassWriter flags " +
-                   writerFlags + ", removing " + (removedAttributes.isEmpty() ? "no attributes" :
-                    String.join(", ", removedAttributes));
+              writerFlags + ", removing " + (removedAttributes.isEmpty() ? "no attributes" :
+              String.join(", ", removedAttributes));
         }
     }
 
@@ -320,7 +320,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             }
             if (pinned.isEmpty()) {
                 throw new Malformed("pins no " + ("classes".equals(field) ? "class" : "test source") + " at " +
-                                    pinPath + "." + field);
+                  pinPath + "." + field);
             }
             return pinned;
         }
@@ -358,7 +358,7 @@ public abstract class RecipeProofsValidateTask extends DefaultTask {
             String sha256 = text(parent, parentPath, field);
             if (!SHA256.matcher(sha256).matches()) {
                 throw new Malformed("has " + sha256 + " at " + path(parentPath, field) + ", which is not a " +
-                                    "SHA-256 in lowercase hexadecimal");
+                  "SHA-256 in lowercase hexadecimal");
             }
             return sha256;
         }

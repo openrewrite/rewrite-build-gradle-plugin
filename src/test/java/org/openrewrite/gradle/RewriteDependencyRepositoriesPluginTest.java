@@ -41,14 +41,14 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories", "-PcodegenomeUsername=", "-PcodegenomePassword=")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories", "-PcodegenomeUsername=", "-PcodegenomePassword=")
+          .build();
 
         assertThat(result.getOutput())
-                .contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven")
-                .contains("repo:MavenRepo");
+          .contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven")
+          .contains("repo:MavenRepo");
     }
 
     @Test
@@ -56,12 +56,12 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories",
-                        "-PcodegenomeUsername=test-user",
-                        "-PcodegenomePassword=cgp_test-token")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories",
+            "-PcodegenomeUsername=test-user",
+            "-PcodegenomePassword=cgp_test-token")
+          .build();
 
         assertThat(result.getOutput()).contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven");
     }
@@ -71,14 +71,14 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories",
-                        "-PcodegenomeUsername=",
-                        "-PcodegenomePassword=",
-                        "-PcodeGenomeUsername=test-user",
-                        "-PcodeGenomeToken=cgp_test-token")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories",
+            "-PcodegenomeUsername=",
+            "-PcodegenomePassword=",
+            "-PcodeGenomeUsername=test-user",
+            "-PcodeGenomeToken=cgp_test-token")
+          .build();
 
         assertThat(result.getOutput()).contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven");
     }
@@ -88,28 +88,28 @@ class RewriteDependencyRepositoriesPluginTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'cgp-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'org.openrewrite.build.recipe-repositories'
-                }
-                tasks.register('printCodegenomeCredentials') {
-                    def repo = repositories.getByName('codegenome')
-                    def user = repo.credentials.username
-                    def hasPassword = repo.credentials.password != null
-                    doLast { println "cgp-user=${user} cgp-password=${hasPassword}" }
-                }
-                """);
+          plugins {
+              id 'org.openrewrite.build.recipe-repositories'
+          }
+          tasks.register('printCodegenomeCredentials') {
+              def repo = repositories.getByName('codegenome')
+              def user = repo.credentials.username
+              def hasPassword = repo.credentials.password != null
+              doLast { println "cgp-user=${user} cgp-password=${hasPassword}" }
+          }
+          """);
         Map<String, String> environment = new HashMap<>(System.getenv());
         environment.keySet().removeIf(name -> name.startsWith("ORG_GRADLE_PROJECT_codegenome") ||
-                                              name.startsWith("ORG_GRADLE_PROJECT_codeGenome"));
+          name.startsWith("ORG_GRADLE_PROJECT_codeGenome"));
         environment.put("CODEGENOME_USERNAME", "env-user");
         environment.put("CODEGENOME_TOKEN", "cgp_env-token");
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withEnvironment(environment)
-                .withArguments("printCodegenomeCredentials")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withEnvironment(environment)
+          .withArguments("printCodegenomeCredentials")
+          .build();
 
         assertThat(result.getOutput()).contains("cgp-user=env-user cgp-password=true");
     }
@@ -119,16 +119,16 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories",
-                        "-PcodegenomeUsername=test-user",
-                        "-PcodegenomePassword=cgp_test-token")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories",
+            "-PcodegenomeUsername=test-user",
+            "-PcodegenomePassword=cgp_test-token")
+          .build();
 
         String output = result.getOutput();
         assertThat(output.indexOf("repo:codegenome="))
-                .isLessThan(output.indexOf("repo:MavenRepo="));
+          .isLessThan(output.indexOf("repo:MavenRepo="));
     }
 
     @Test
@@ -136,18 +136,18 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories",
-                        "-PcodegenomeUsername=test-user",
-                        "-PcodegenomePassword=cgp_test-token")
-                .withEnvironment(RewriteMavenCentralMirrorPluginTest.environmentWithoutMirror())
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories",
+            "-PcodegenomeUsername=test-user",
+            "-PcodegenomePassword=cgp_test-token")
+          .withEnvironment(RewriteMavenCentralMirrorPluginTest.environmentWithoutMirror())
+          .build();
 
         assertThat(result.getOutput())
-                .contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven")
-                .contains("repo:MavenRepo=https://artifacts.codegenomeproject.org/maven-public/")
-                .doesNotContain("https://repo.maven.apache.org");
+          .contains("repo:codegenome=https://artifacts.codegenomeproject.org/maven")
+          .contains("repo:MavenRepo=https://artifacts.codegenomeproject.org/maven-public/")
+          .doesNotContain("https://repo.maven.apache.org");
     }
 
     @Test
@@ -155,10 +155,10 @@ class RewriteDependencyRepositoriesPluginTest {
         writeProject(projectDir);
 
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("printRepositories")
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("printRepositories")
+          .build();
 
         assertThat(result.getOutput()).doesNotContain("maven-snapshots");
     }
@@ -170,27 +170,27 @@ class RewriteDependencyRepositoriesPluginTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'cgp-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'java-library'
-                    id 'org.openrewrite.build.recipe-repositories'
-                }
-                dependencies {
-                    implementation platform('org.openrewrite:rewrite-bom:latest.release')
-                    implementation 'org.openrewrite.tools:java-object-diff:1.0.2'
-                }
-                tasks.register('resolve') {
-                    def files = configurations.compileClasspath
-                    doLast { files.resolve() }
-                }
-                """);
+          plugins {
+              id 'java-library'
+              id 'org.openrewrite.build.recipe-repositories'
+          }
+          dependencies {
+              implementation platform('org.openrewrite:rewrite-bom:latest.release')
+              implementation 'org.openrewrite.tools:java-object-diff:1.0.2'
+          }
+          tasks.register('resolve') {
+              def files = configurations.compileClasspath
+              doLast { files.resolve() }
+          }
+          """);
 
         File emptyMavenLocal = new File(projectDir, "empty-m2");
         BuildResult result = GradleRunner.create()
-                .withProjectDir(projectDir)
-                .withPluginClasspath()
-                .withArguments("resolve", "--refresh-dependencies", "--info",
-                        "-Dmaven.repo.local=" + emptyMavenLocal.getAbsolutePath())
-                .build();
+          .withProjectDir(projectDir)
+          .withPluginClasspath()
+          .withArguments("resolve", "--refresh-dependencies", "--info",
+            "-Dmaven.repo.local=" + emptyMavenLocal.getAbsolutePath())
+          .build();
 
         String output = result.getOutput();
         assertThat(output).contains("https://artifacts.codegenomeproject.org/maven/org/openrewrite/rewrite-bom");
@@ -201,8 +201,8 @@ class RewriteDependencyRepositoriesPluginTest {
     @Test
     void idMatchesTheRegisteredPluginId() {
         assertThat(getClass().getClassLoader()
-                .getResource("META-INF/gradle-plugins/" + RewriteDependencyRepositoriesPlugin.ID + ".properties"))
-                .isNotNull();
+          .getResource("META-INF/gradle-plugins/" + RewriteDependencyRepositoriesPlugin.ID + ".properties"))
+          .isNotNull();
     }
 
     @Test
@@ -212,7 +212,7 @@ class RewriteDependencyRepositoriesPluginTest {
         List<MavenRepository> repositories = RewriteDependencyRepositoriesPlugin.pomDownloaderRepositories(project);
 
         assertThat(repositories).extracting(MavenRepository::getId)
-                .containsExactly("codegenome", "central");
+          .containsExactly("codegenome", "central");
         assertThat(repositories).first().satisfies(codegenome -> {
             assertThat(codegenome.getUri()).isEqualTo("https://artifacts.codegenomeproject.org/maven");
             assertThat(codegenome.getUsername()).isEqualTo("test-user");
@@ -223,10 +223,10 @@ class RewriteDependencyRepositoriesPluginTest {
     @Test
     void pomDownloaderRepositoriesPreferCodegenomeOverCodeGenomeProjectSetupPropertyNames(@TempDir File projectDir) {
         Project project = projectWithGradleProperties(projectDir, Map.of(
-                "codegenomeUsername", "test-user",
-                "codegenomePassword", "",
-                "codeGenomeUsername", "other-user",
-                "codeGenomeToken", "cgp_test-token"));
+          "codegenomeUsername", "test-user",
+          "codegenomePassword", "",
+          "codeGenomeUsername", "other-user",
+          "codeGenomeToken", "cgp_test-token"));
 
         assertThat(RewriteDependencyRepositoriesPlugin.pomDownloaderRepositories(project)).first().satisfies(codegenome -> {
             assertThat(codegenome.getId()).isEqualTo("codegenome");
@@ -242,7 +242,7 @@ class RewriteDependencyRepositoriesPluginTest {
         List<MavenRepository> repositories = RewriteDependencyRepositoriesPlugin.pomDownloaderRepositories(project);
 
         assertThat(repositories).extracting(MavenRepository::getId)
-                .containsExactly("codegenome", "central");
+          .containsExactly("codegenome", "central");
         assertThat(repositories).first().satisfies(codegenome -> {
             assertThat(codegenome.getUsername()).isNull();
             assertThat(codegenome.getPassword()).isNull();
@@ -267,8 +267,8 @@ class RewriteDependencyRepositoriesPluginTest {
 
     private static Project projectWithCodegenomeCredentials(File projectDir, String username, String password) {
         return projectWithGradleProperties(projectDir, Map.of(
-                "codegenomeUsername", username,
-                "codegenomePassword", password));
+          "codegenomeUsername", username,
+          "codegenomePassword", password));
     }
 
     /** System properties rather than {@code gradle.properties}, which CI's {@code ORG_GRADLE_PROJECT_} environment variables outrank. */
@@ -276,9 +276,9 @@ class RewriteDependencyRepositoriesPluginTest {
         properties.forEach((name, value) -> System.setProperty("org.gradle.project." + name, value));
         try {
             return ProjectBuilder.builder()
-                    .withProjectDir(projectDir)
-                    .withGradleUserHomeDir(new File(projectDir, "gradle-home"))
-                    .build();
+              .withProjectDir(projectDir)
+              .withGradleUserHomeDir(new File(projectDir, "gradle-home"))
+              .build();
         } finally {
             properties.keySet().forEach(name -> System.clearProperty("org.gradle.project." + name));
         }
@@ -288,14 +288,14 @@ class RewriteDependencyRepositoriesPluginTest {
         writeFile(new File(projectDir, "settings.gradle"), "rootProject.name = 'cgp-consumer'");
         //language=groovy
         writeFile(new File(projectDir, "build.gradle"), """
-                plugins {
-                    id 'org.openrewrite.build.recipe-repositories'
-                }
-                tasks.register('printRepositories') {
-                    def names = repositories.collect { "repo:${it.name}=${it.hasProperty('url') ? it.url : ''}" }
-                    doLast { names.each { println it } }
-                }
-                """);
+          plugins {
+              id 'org.openrewrite.build.recipe-repositories'
+          }
+          tasks.register('printRepositories') {
+              def names = repositories.collect { "repo:${it.name}=${it.hasProperty('url') ? it.url : ''}" }
+              doLast { names.each { println it } }
+          }
+          """);
     }
 
     private static void writeFile(File file, String content) throws IOException {

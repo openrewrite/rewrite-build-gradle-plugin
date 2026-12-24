@@ -343,10 +343,10 @@ class RewriteMavenCentralMirrorPluginTest {
     static Map<String, String> environmentWithoutMirror() {
         Map<String, String> env = new HashMap<>(System.getenv());
         env.keySet().removeIf(name -> name.startsWith("MAVEN_CENTRAL_MIRROR_") ||
-                                      name.startsWith("ORG_GRADLE_PROJECT_codegenome") ||
-                                      name.startsWith("ORG_GRADLE_PROJECT_codeGenome") ||
-                                      "CODEGENOME_USERNAME".equals(name) ||
-                                      "CODEGENOME_TOKEN".equals(name));
+          name.startsWith("ORG_GRADLE_PROJECT_codegenome") ||
+          name.startsWith("ORG_GRADLE_PROJECT_codeGenome") ||
+          "CODEGENOME_USERNAME".equals(name) ||
+          "CODEGENOME_TOKEN".equals(name));
         return env;
     }
 
