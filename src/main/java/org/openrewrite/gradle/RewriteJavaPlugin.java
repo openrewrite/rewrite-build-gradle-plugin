@@ -55,7 +55,6 @@ public class RewriteJavaPlugin implements Plugin<Project> {
     @Override
     public void apply(Project project) {
         project.getPlugins().apply(RewriteMavenCentralMirrorPlugin.class);
-        project.getPlugins().apply(RewriteDependencyCheckPlugin.class);
 
         RewriteJavaExtension ext = project.getExtensions().create("rewriteJava", RewriteJavaExtension.class);
         ext.getJacksonVersion().convention("2.21.8");
