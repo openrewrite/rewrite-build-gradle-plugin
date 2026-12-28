@@ -7,7 +7,6 @@ plugins {
     `java-gradle-plugin`
     `maven-publish`
     id("com.netflix.nebula.release") version "21.0.2"
-    id("org.owasp.dependencycheck") version "latest.release"
     id("com.netflix.nebula.maven-resolved-dependencies") version "latest.release"
     id("com.netflix.nebula.maven-apache-license") version "latest.release"
     id("com.github.hierynomus.license") version "0.16.1"
@@ -18,19 +17,6 @@ description = "Eliminate Tech-Debt. At build time."
 
 configure<nebula.plugin.release.git.base.ReleasePluginExtension> {
     defaultVersionStrategy = nebula.plugin.release.NetflixOssStrategies.SNAPSHOT(project)
-}
-
-configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension> {
-    analyzers.assemblyEnabled = false
-    analyzers.nodeAudit { enabled = false }
-    analyzers.nodePackage { enabled = false }
-    failBuildOnCVSS = System.getenv("FAIL_BUILD_ON_CVSS")?.toFloatOrNull() ?: 9.0F
-    format = System.getenv("DEPENDENCY_CHECK_FORMAT") ?: "HTML"
-    nvd.apiKey = System.getenv("NVD_API_KEY")
-    analyzers.centralEnabled = System.getenv("CENTRAL_ANALYZER_ENABLED").toBoolean()
-    analyzers.ossIndex.username = System.getenv("OSSINDEX_USERNAME")
-    analyzers.ossIndex.password = System.getenv("OSSINDEX_PASSWORD")
-    suppressionFile = "suppressions.xml"
 }
 
 java {
@@ -235,9 +221,6 @@ dependencies {
     implementation("org.apache.maven:maven-plugin-api:3.9.14")
     implementation("gradle.plugin.com.hierynomus.gradle.plugins:license-gradle-plugin:latest.release")
     implementation("com.github.jk1:gradle-license-report:1.16")
-    implementation("org.owasp:dependency-check-gradle:latest.release") {
-        exclude(group = "org.apache.lucene", module = "lucene-facet") // 9.12.3 Brings in a vulnerability
-    }
     implementation("com.netflix.nebula.contacts:com.netflix.nebula.contacts.gradle.plugin:latest.release")
     implementation("com.netflix.nebula.info:com.netflix.nebula.info.gradle.plugin:latest.release")
     implementation("com.netflix.nebula.release:com.netflix.nebula.release.gradle.plugin:21.0.2")
@@ -266,10 +249,7 @@ dependencies {
             because("CVE-2026-102554, fixed in Guava 33.7.2")
         }
         implementation("commons-codec:commons-codec:1.23.0") {
-            because("CVE-2026-119078: dependency-check-core 13.1.0 still brings 1.17.1")
-        }
-        implementation("org.jsoup:jsoup:1.24.1") {
-            because("CVE-2026-75140, fixed in jsoup 1.23.2")
+            because("CVE-2026-119078: the shadow plugin still brings 1.22.0")
         }
         implementation("com.mycila:license-maven-plugin") {
             version { strictly("4.0") }
@@ -286,9 +266,6 @@ dependencies {
         implementation("org.apache.maven:maven-core:3.9.6") {
             because("CVE-2021-26291")
         }
-        implementation("com.h2database:h2:2.2.224") {
-            because("CVE-2022-45868")
-        }
         implementation("org.jdom:jdom2:2.0.6.1") {
             because("CVE-2021-33813")
         }
@@ -297,21 +274,6 @@ dependencies {
         }
         implementation("org.codehaus.plexus:plexus-utils:4.0.3") {
             because("CVE-2022-4244, CVE-2022-4245")
-        }
-        implementation("org.apache.httpcomponents.client5:httpclient5:5.6.4") {
-            because("CVE-2026-40542, CVE-2026-64607")
-        }
-        implementation("com.fasterxml.jackson:jackson-bom:2.22.4") {
-            because("CVE-2026-110879: open-vulnerability-clients brings the 2.22 line, which outranks our 2.21 platform")
-        }
-        implementation("org.apache.httpcomponents.client5:httpclient5-cache:5.6.4") {
-            because("CVE-2026-40542, CVE-2026-64607")
-        }
-        implementation("org.apache.httpcomponents.core5:httpcore5:5.4.3") {
-            because("CVE-2026-54399")
-        }
-        implementation("org.apache.httpcomponents.core5:httpcore5-h2:5.4.3") {
-            because("CVE-2026-54399")
         }
         implementation("org.apache.logging.log4j:log4j-api:2.25.5") {
             because("CVE-2026-34477, CVE-2026-34479, CVE-2026-49844")
@@ -333,10 +295,6 @@ dependencies {
         }
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.4.20") {
             because("CVE-2026-53914")
-        }
-        implementation("org.json:json") {
-            version { require("[20260719,)") }
-            because("GHSA-ghc9-756g-vrcv, fixed in org.json 20260719")
         }
     }
 }
